@@ -103,6 +103,18 @@ const CHIP_EMOJI_SHORT = { WC: '🃏', BB: '🎲', TC: '⚡', FH: '🏠' };
 const CHIP_NAME_SHORT = { WC: 'Wildcard', BB: 'Bench Boost', TC: 'Triple Captain', FH: 'Free Hit' };
 const MOOD_EMOJI = { hot: '🔥', climbing: '📈', steady: '➡️', slipping: '📉', dead: '💀' };
 
+const ROAST_BANK = {
+  elite: ["Absolute masterclass. Are you hacking?", "God mode activated. Nobody is catching you.", "The template delivered. Fair play.", "Putting the family on notice with that score.", "Someone call Guinness, that's a world record."],
+  good: ["Solid week. The differentials finally paid off.", "Respectable. Don't let it get to your head.", "Not bad, but let's see you do it again.", "A steady climb. The tortoise beat the hare."],
+  mid: ["Aggressively average. The definition of 'meh'.", "Floating in mediocrity. Classic.", "You exist. That's about it this week.", "Not good, not bad. Just there.", "A completely forgettable performance."],
+  bad: ["Sweating more than the players on the pitch.", "Even the bench is embarrassed for you.", "Trust the process? The process left the chat.", "Rough week. Might be time for a new hobby.", "The wooden spoon is warming up nicely."],
+  tragic: ["Delete your team. Uninstall the app.", "Did you even watch the games?", "Statistically the worst. Emotionally too.", "Screenshot this so you never forget the pain.", "The bin is calling. Answer it."],
+  leader: ["The crown is heavy. Keep holding it.", "Enjoying the view from the summit. For now.", "Top of the pile. Don't let it slip.", "The hunted becomes the hunter. Watch your back."],
+  loser: ["The wooden spoon has your name engraved.", "At least your team bus arrived on time.", "Last place. Legendary effort to get here.", "You are the reason the group chat exists.", "The only thing dropping faster than your rank is your dignity."],
+  bench: ["Left more points on the bench than a charity shop.", "The bench is outperforming the starting XI.", "Next time, play the guys who actually score.", "A tactical disaster on the bench this week."],
+  hit: ["Took a points hit. Bold strategy. It didn't work.", "Paying 4 points to make your team worse. Genius.", "The -4 hit was a masterclass in self-sabotage.", "Financial advisor says: stop taking hits."]
+};
+const pickRoast = arr => arr[Math.floor(Math.random() * arr.length)];
 const ROAST_BEST = ["Peaked early. Enjoy it while it lasts.", "Wildcard magic or pure luck? We'll never know.", "The differentials finally paid off.", "Captained the right guy for once.", "Even a broken clock is right twice a day.", "Bench boost finally justified its existence.", "Putting the family on notice.", "This is what happens when the picks work.", "Somebody call Guinness — this was elite.", "The template delivered. Fair play."];
 const ROAST_WORST = ["Could have been worse. It wasn't much better.", "Even the bench outscored him this week.", "Sweating through a premium pick that blanked.", "Started the season in clown mode. Legendary.", "Died on the pitch. RIP his GW.", "Straight to the bin. Nothing saved.", "At least the app didn't crash. Silver linings.", "Someone check on him.", "The wooden spoon is calling.", "Trusted his gut. His gut was wrong. Again."];
 const ROAST_WEEKLY = ["Family group chat is going to be spicy this week.", "Somebody's getting roasted in the WhatsApp group.", "Rivalries intensifying. Popcorn ready.", "Nobody wants to be last. Yet here we are.", "Peak drama. Peak FPL. Peak family.", "Remember: it's just a game. (It's not.)", "Screenshots incoming. Defend yourselves."];
@@ -2082,11 +2094,15 @@ function buildRoastLines() {
       : '';
     const chipStr = r.chip ? ` · ${CHIP_EMOJI[r.chip] || ''} ${CHIP_NAME[r.chip] || r.chip}` : '';
 
-    let burn;
-    if (i === 0) burn = randomQuote(BURN_LEADER);
-    else if (r.isLast) burn = randomQuote(BURN_LAST_EXTRA);
-    else if (i >= n - 2) burn = randomQuote(BURN_BOTTOM);
-    else burn = randomQuote(BURN_MID);
+        let burn;
+    if (r.gwPts >= 90) burn = pickRoast(ROAST_BANK.elite);
+    else if (r.gwPts >= 60) burn = pickRoast(ROAST_BANK.good);
+    else if (r.gwPts >= 40) burn = pickRoast(ROAST_BANK.mid);
+    else if (r.gwPts >= 25) burn = pickRoast(ROAST_BANK.bad);
+    else burn = pickRoast(ROAST_BANK.tragic);
+
+    if (i === 0) burn = pickRoast(ROAST_BANK.leader);
+    if (r.isLast) burn = pickRoast(ROAST_BANK.loser);
 
     const nameDisplay = r.isLast
       ? `${r.display} <em>(was ${escapeHtml(r.rawName)})</em>`
