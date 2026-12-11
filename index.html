@@ -1,560 +1,1067 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover"/>
-<meta name="theme-color" content="#0d0221"/>
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="FPL Center">
-<meta name="description" content="FPL Command Center — family league edition"/>
-<title>⚡ FPL Command Center</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
-<link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover"/>
+  <meta name="theme-color" content="#070b14"/>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="FPL Command Center">
+  <meta name="description" content="FPL Command Center 2.0 — Saliki Family League & Advanced Season Planner"/>
+  <title>FPL Command Center 2.0 · Saliki Family League</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%2306b6d4'/><text x='50' y='68' text-anchor='middle' font-family='sans-serif' font-weight='900' font-size='54' fill='%2303151a'>F</text></svg>">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%2306b6d4'/><text x='50' y='68' text-anchor='middle' font-family='sans-serif' font-weight='900' font-size='54' fill='%2303151a'>F</text></svg>">
 </head>
 <body>
 
-<div class="orb orb-1"></div>
-<div class="orb orb-2"></div>
-<div class="orb orb-3"></div>
-
-<!-- WELCOME -->
+<!-- ==================== WELCOME SCREEN ==================== -->
 <div id="welcome" class="welcome">
-  <button class="theme-toggle welcome-theme-toggle" onclick="toggleTheme()" id="theme-toggle-welcome" title="Toggle theme">🌙</button>
+  <button class="btn small welcome-theme-toggle" onclick="toggleTheme()" id="theme-toggle-welcome" title="Toggle theme">🌙 Dark</button>
   <div class="welcome-card">
-    <div class="welcome-logo">⚡</div>
-    <h1>FPL Command Center</h1>
-    <p class="welcome-sub">Saliki Family League · Pick your name below</p>
+    <div class="welcome-brand">
+      <div class="welcome-badge-icon">FC</div>
+      <div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <h1>FPL Command Center</h1>
+          <span class="welcome-version">v2.0</span>
+        </div>
+        <div style="font-size:0.78rem;color:var(--cyan);font-weight:700">Saliki Family League · Season Strategy Platform</div>
+      </div>
+    </div>
+    <p class="welcome-sub">Select your manager profile to open your multi-gameweek season planner, live squad analytics, and Saliki Family League competition hub.</p>
+
     <div class="welcome-field">
-      <label>Who are you?</label>
+      <label>Saliki Family Managers</label>
       <div class="manager-picker" id="manager-picker"></div>
     </div>
+
     <div class="welcome-field">
-      <label for="welcome-team-id">Or enter a different Team ID</label>
+      <label for="welcome-team-id">Or enter any FPL Team ID</label>
       <input type="number" id="welcome-team-id" placeholder="e.g. 1115676" inputmode="numeric">
     </div>
-    <button class="btn primary big" onclick="startApp()">🚀 Open My Planner</button>
+
+    <button class="btn primary big" onclick="startApp()">Open Command Center →</button>
+
     <div class="welcome-links">
-      <a href="#" onclick="showHelp();return false;">❓ How does this work?</a>
+      <a href="#" onclick="showHelp();return false;">Platform Guide</a>
+      <span id="welcome-cloud-badge" class="badge">Local + Live FPL Sync</span>
     </div>
   </div>
 </div>
 
-<!-- MAIN APP -->
+<!-- ==================== MAIN APPLICATION ==================== -->
 <div id="app" style="display:none">
 
-<header>
-  <div class="header-inner">
-    <div class="logo"><span>⚡</span> <span class="logo-text">FPL COMMAND CENTER</span></div>
-    <div class="header-stats">
-      <div class="header-stat"><div class="label">Manager</div><div class="value" id="hdr-manager">—</div></div>
-      <div class="header-stat"><div class="label">Total</div><div class="value" id="hdr-points">—</div></div>
-      <div class="header-stat"><div class="label">Rank</div><div class="value" id="hdr-rank">—</div></div>
-      <div class="header-stat"><div class="label">Bank</div><div class="value" id="hdr-bank">£0.0</div></div>
-      <div class="header-stat"><div class="label">Value</div><div class="value" id="hdr-value">£0.0</div></div>
-      <div class="header-stat"><div class="label">FT</div><div class="value" id="hdr-ft">1</div></div>
-      <div class="header-stat countdown" id="hdr-deadline-wrap">
-        <div class="label">Deadline</div>
-        <div class="value" id="hdr-deadline">—</div>
+  <!-- STICKY HEADER -->
+  <header>
+    <div class="header-inner">
+      <div class="brand-wrap" onclick="switchView('dashboard')">
+        <div class="brand-mark">FC</div>
+        <div>
+          <div class="brand-title">FPL COMMAND CENTER <span class="badge cyan" style="font-size:0.62rem;margin-left:4px">2.0</span></div>
+          <div class="brand-sub" id="hdr-league-sub">Saliki Family League</div>
+        </div>
       </div>
-      <div class="sync-dot-wrap" id="sync-dot-wrap" title="Sync status">
-        <span class="sync-dot fresh" id="sync-dot"></span>
+
+      <div class="header-metrics">
+        <div class="header-stat"><div class="label">Manager</div><div class="value" id="hdr-manager">—</div></div>
+        <div class="header-stat accent-cyan"><div class="label">Points</div><div class="value" id="hdr-points">—</div></div>
+        <div class="header-stat"><div class="label">Rank</div><div class="value" id="hdr-rank">—</div></div>
+        <div class="header-stat accent-mint"><div class="label">Bank</div><div class="value" id="hdr-bank">£0.0m</div></div>
+        <div class="header-stat"><div class="label">Value</div><div class="value" id="hdr-value">£0.0m</div></div>
+        <div class="header-stat"><div class="label">FT</div><div class="value" id="hdr-ft">1</div></div>
+        <div class="header-stat countdown" id="hdr-deadline-wrap">
+          <div class="label" id="hdr-deadline-lbl">Deadline</div>
+          <div class="value" id="hdr-deadline">—</div>
+        </div>
       </div>
-      <button class="btn small theme-toggle" onclick="toggleTheme()" id="theme-toggle-app" title="Toggle theme">🌙</button>
-      <button class="btn small" onclick="logout()" title="Switch manager">⇄</button>
+
+      <div class="header-actions">
+        <button class="sync-pill" onclick="syncAll(true)" id="sync-btn-top" title="Click to synchronize live FPL data">
+          <span class="sync-dot fresh" id="sync-dot"></span>
+          <span id="sync-label-top">Sync</span>
+        </button>
+        <button class="btn small" onclick="toggleTheme()" id="theme-toggle-app" title="Toggle Dark/Light Theme">🌙</button>
+        <button class="btn small" onclick="logout()" title="Switch Manager">⇄</button>
+      </div>
     </div>
-  </div>
-</header>
+  </header>
 
-<main>
-
-  <div class="main-nav">
-    <button class="main-tab active" data-view="dashboard" onclick="switchView('dashboard', this)"><span class="tab-emoji">📊</span> <span class="tab-text">Dashboard</span></button>
-    <button class="main-tab" data-view="team" onclick="switchView('team', this)"><span class="tab-emoji">⚽</span> <span class="tab-text">My Team</span></button>
-    <button class="main-tab" data-view="planner" onclick="switchView('planner', this)"><span class="tab-emoji">🗓</span> <span class="tab-text">Planner</span></button>
-    <button class="main-tab" data-view="leaderboard" onclick="switchView('leaderboard', this)"><span class="tab-emoji">🏆</span> <span class="tab-text">League</span></button>
-    <button class="main-tab" data-view="history" onclick="switchView('history', this)"><span class="tab-emoji">📈</span> <span class="tab-text">History</span></button>
-    <button class="main-tab" data-view="news" onclick="switchView('news', this)"><span class="tab-emoji">📰</span> <span class="tab-text">News</span></button>
-    <button class="main-tab" data-view="players" onclick="switchView('players', this)"><span class="tab-emoji">🔍</span> <span class="tab-text">Players</span></button>
-  </div>
-
-  <!-- DASHBOARD -->
-  <div id="view-dashboard" class="view active">
-
-    <section>
-      <div class="section-title">🔄 Sync</div>
-      <div class="squad-controls">
-        <button class="btn primary big" onclick="syncAll(true)" id="sync-btn">🔄 Sync All from FPL</button>
-        <span class="sync-status" id="sync-status">Press S to sync · auto-syncs when tab returns</span>
-      </div>
-    </section>
-
-    <section>
-      <div class="section-title">📊 This GW at a Glance</div>
-      <div id="gw-glance-banner"></div>
-    </section>
-
-    <section>
-      <div class="section-title">©️ Captain Suggestion for Next GW</div>
-      <div class="leaderboard-card" id="captain-suggestion">
-        <div class="empty"><span class="emoji">©️</span>Sync to see captain suggestions</div>
-      </div>
-    </section>
-
-    <section>
-      <div class="section-title">💹 Price Changes Tonight</div>
-      <div class="leaderboard-card" id="price-changes">
-        <div class="empty"><span class="emoji">💹</span>Sync to see price changes</div>
-      </div>
-    </section>
-
-    <section>
-      <div class="section-title">🏆 Family League — Live Standings</div>
-      <div class="leaderboard-card" id="mini-leaderboard">
-        <div class="empty" style="padding:16px;font-size:0.8rem"><span class="emoji" style="font-size:1.5rem">🏆</span>Sync to load family standings</div>
-      </div>
-    </section>
-
-    <section>
-      <div class="section-title">📊 Overview</div>
-      <div class="stats-grid">
-        <div class="stat-card"><div class="label">Squad Size</div><div class="value" id="stat-size">0/15</div><div class="sub" id="stat-size-sub">Sync to load</div></div>
-        <div class="stat-card cyan"><div class="label">GW Points</div><div class="value" id="stat-gwpts">—</div><div class="sub" id="stat-gwpts-sub">This week</div></div>
-        <div class="stat-card pink"><div class="label">Best GW</div><div class="value" id="stat-best">—</div><div class="sub" id="stat-best-sub">Season best</div></div>
-        <div class="stat-card gold"><div class="label">Worst GW</div><div class="value" id="stat-worst">—</div><div class="sub" id="stat-worst-sub">Season worst</div></div>
-      </div>
-    </section>
-
-    <section>
-      <div class="section-title">
-        👥 My Squad
-        <span class="hint-inline">
-          <button class="view-toggle" id="view-toggle-dashboard" onclick="toggleSquadView()">📋 List</button>
-        </span>
-      </div>
-      <div class="squad-controls">
-        <button class="btn primary" onclick="openPlayerModal()">＋ Add Player</button>
-        <button class="btn" onclick="openBudgetModal()">💰 Set Budget</button>
-        <button class="btn" onclick="openFTModal()">🔄 Set FT</button>
-        <button class="btn" onclick="optimizeLineup()">🤖 Optimize XI</button>
-        <button class="btn" onclick="exportData()">⬇ Export</button>
-        <button class="btn danger" onclick="resetAll()">🗑 Reset</button>
-      </div>
-      <div id="squad-container">
-        <div class="squad-grid" id="squad-grid">
-          <div class="empty" style="grid-column:1/-1"><span class="emoji">👥</span>Click <strong>🔄 Sync All</strong> to load your squad</div>
-        </div>
-        <div class="pitch-view" id="pitch-view-dashboard" style="display:none"></div>
-      </div>
-    </section>
-
-    <section>
-      <div class="section-title">🗓 Season Timeline</div>
-      <div class="timeline-wrap"><div class="timeline" id="timeline"></div></div>
-    </section>
-
-    <section>
-      <div class="section-title">🔄 Transfer Plans <span class="hint-inline">(next 3 GWs · <a href="#" onclick="switchView('planner', document.querySelector('[data-view=planner]'));return false;" style="color:var(--mint)">open full planner →</a>)</span></div>
-      <div class="plans-list mini-plans" id="mini-plans"></div>
-    </section>
-
+  <!-- PRIMARY 9-SECTION NAVIGATION -->
+  <div class="nav-bar-wrap">
+    <nav class="main-nav" aria-label="Main Navigation">
+      <button class="main-tab active" data-view="dashboard" onclick="switchView('dashboard', this)">
+        <span class="tab-icon">📊</span><span class="tab-text">Dashboard</span>
+      </button>
+      <button class="main-tab" data-view="team" onclick="switchView('team', this)">
+        <span class="tab-icon">⚽</span><span class="tab-text">My Team</span>
+      </button>
+      <button class="main-tab" data-view="planner" onclick="switchView('planner', this)">
+        <span class="tab-icon">🗓️</span><span class="tab-text">Advanced Planner</span>
+      </button>
+      <button class="main-tab" data-view="players" onclick="switchView('players', this)">
+        <span class="tab-icon">🔍</span><span class="tab-text">Player Database</span>
+      </button>
+      <button class="main-tab" data-view="fixtures" onclick="switchView('fixtures', this)">
+        <span class="tab-icon">📅</span><span class="tab-text">Fixture Explorer</span>
+      </button>
+      <button class="main-tab" data-view="leaderboard" onclick="switchView('leaderboard', this)">
+        <span class="tab-icon">🏆</span><span class="tab-text">Family League</span>
+      </button>
+      <button class="main-tab" data-view="history" onclick="switchView('history', this)">
+        <span class="tab-icon">📈</span><span class="tab-text">Stats & History</span>
+      </button>
+      <button class="main-tab" data-view="news" onclick="switchView('news', this)">
+        <span class="tab-icon">📰</span><span class="tab-text">News & Updates</span>
+      </button>
+      <button class="main-tab" data-view="settings" onclick="switchView('settings', this)">
+        <span class="tab-icon">⚙️</span><span class="tab-text">Settings</span>
+      </button>
+    </nav>
   </div>
 
-  <!-- MY TEAM -->
-  <div id="view-team" class="view" style="display:none">
+  <!-- STALE DATA / FREE HIT / CLOUD SYNC SYSTEM BANNER -->
+  <div class="system-banner" id="system-banner" style="display:none"></div>
 
-    <div id="planning-banner" class="planning-banner" style="display:none">
-      <div class="planning-banner-inner">
-        <div class="planning-title">🗓 Planning Mode — GW<span id="planning-gw">6</span></div>
-        <div class="planning-actions">
-          <button class="btn small" onclick="exitPlanningMode()">✖ Cancel</button>
-          <button class="btn small" onclick="resetPlanningToCurrent()">↺ Reset</button>
-          <button class="btn small primary" onclick="savePlannedTeam()">💾 Save Plan</button>
+  <main>
+
+    <!-- ================================================================
+         1. DASHBOARD
+         ================================================================ -->
+    <div id="view-dashboard" class="view">
+      <div class="page-header">
+        <div>
+          <h2 class="page-title" id="dash-welcome-title">Command Overview</h2>
+          <p class="page-subtitle" id="sync-status">Ready to sync official Fantasy Premier League data</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn primary" onclick="syncAll(true)" id="sync-btn">↻ Sync FPL Data</button>
+          <button class="btn mint" onclick="switchView('planner')">🗓️ Open Season Planner</button>
         </div>
       </div>
-      <div class="planning-hint" id="planning-hint">Tap any player on the pitch to swap, set captain, or transfer out.</div>
-    </div>
 
-    <section>
-      <div class="section-title">
-        ⚽ My Team
-        <span class="hint-inline">
-          <button class="view-toggle" id="view-toggle-team" onclick="toggleSquadView()">📋 List</button>
-          <button class="btn small primary" id="plan-next-gw-btn" onclick="enterPlanningMode()">🗓 Plan Next GW</button>
-        </span>
-      </div>
-
-      <div id="team-summary-banner" class="team-summary-banner"></div>
-
-      <div id="team-container">
-        <div class="pitch-view" id="pitch-view-team">
-          <div class="empty"><span class="emoji">⚽</span>Sync to load your pitch</div>
-        </div>
-      </div>
-    </section>
-
-    <div id="plan-compare" style="display:none">
       <section>
-        <div class="section-title">📋 Your Plan vs Current</div>
-        <div id="plan-compare-content" class="plan-compare-content"></div>
+        <div class="section-title">
+          Live Gameweek Summary
+          <span class="hint-inline" id="dash-gw-badge"></span>
+        </div>
+        <div id="gw-glance-banner">
+          <div class="skeleton skeleton-card"></div>
+        </div>
+      </section>
+
+      <div class="grid-2">
+        <section>
+          <div class="section-title">
+            Saliki Family League — Standings
+            <span class="hint-inline"><a href="#" onclick="switchView('leaderboard');return false;">Full League & Roast →</a></span>
+          </div>
+          <div class="leaderboard-card" id="mini-leaderboard">
+            <div class="skeleton skeleton-row"></div>
+            <div class="skeleton skeleton-row"></div>
+            <div class="skeleton skeleton-row"></div>
+          </div>
+        </section>
+
+        <section>
+          <div class="section-title">
+            Next GW Captaincy & Squad Watch
+            <span class="hint-inline"><a href="#" onclick="switchView('players');setPlayerSubTab('recs');return false;">All Recommendations →</a></span>
+          </div>
+          <div id="captain-suggestion">
+            <div class="empty">Sync to compute data-driven captain candidates</div>
+          </div>
+        </section>
+      </div>
+
+      <div class="grid-2">
+        <section>
+          <div class="section-title">
+            Active Scenario — Upcoming 3 Gameweeks
+            <span class="hint-inline"><a href="#" onclick="switchView('planner');return false;">Multi-GW Planner →</a></span>
+          </div>
+          <div id="mini-plans"></div>
+        </section>
+
+        <section>
+          <div class="section-title">
+            Market Momentum & Price Alerts
+            <span class="hint-inline"><span class="badge">Official Transfer Volume</span></span>
+          </div>
+          <div id="price-changes">
+            <div class="empty">Sync to view top risers and fallers</div>
+          </div>
+        </section>
+      </div>
+
+      <section>
+        <div class="section-title">
+          Season Performance Snapshot
+          <span class="hint-inline"><a href="#" onclick="switchView('history');return false;">Detailed Charts →</a></span>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-card"><div class="label">Squad Status</div><div class="value" id="stat-size">0/15</div><div class="sub" id="stat-size-sub">Sync to load</div></div>
+          <div class="stat-card cyan"><div class="label">Current GW</div><div class="value" id="stat-gwpts">—</div><div class="sub" id="stat-gwpts-sub">Official score</div></div>
+          <div class="stat-card mint"><div class="label">Season Best</div><div class="value" id="stat-best">—</div><div class="sub" id="stat-best-sub">—</div></div>
+          <div class="stat-card gold"><div class="label">Season Low</div><div class="value" id="stat-worst">—</div><div class="sub" id="stat-worst-sub">—</div></div>
+        </div>
       </section>
     </div>
 
-  </div>
-
-  <!-- SEASON PLANNER -->
-  <div id="view-planner" class="view" style="display:none">
-
-    <section>
-      <div class="section-title">🔥 Current Gameweek</div>
-      <div id="current-gw-card" class="current-gw-card">
-        <div class="empty" style="padding:20px">Sync to see this GW's score</div>
-      </div>
-    </section>
-
-    <section>
-      <div class="section-title">🗓 Season Planner</div>
-      <div class="planner-status-bar" id="planner-status-bar">
-        <div class="status-pill"><span class="status-label">Bank</span><span class="status-value" id="pl-status-bank">—</span></div>
-        <div class="status-pill"><span class="status-label">Squad Value</span><span class="status-value" id="pl-status-value">—</span></div>
-        <div class="status-pill"><span class="status-label">Chips Remaining</span><span class="status-value" id="pl-status-chips">—</span></div>
-        <div class="status-pill"><span class="status-label">Planned Transfers</span><span class="status-value" id="pl-status-transfers">—</span></div>
-      </div>
-      <div class="planner-controls">
-        <button class="btn small" onclick="expandAllPlans()">⬇ Expand All</button>
-        <button class="btn small" onclick="collapseAllPlans()">⬆ Collapse All</button>
-        <button class="btn small" onclick="openPlanModal()">＋ New Plan</button>
-      </div>
-      <div class="season-planner" id="season-planner">
-        <div class="empty"><span class="emoji">🗓</span>Sync to load the season planner</div>
-      </div>
-    </section>
-  </div>
-
-  <!-- FAMILY LEAGUE -->
-  <div id="view-leaderboard" class="view" style="display:none">
-    <section>
-      <div class="section-title">🔥 Weekly Roast</div>
-      <div class="roast-card" id="weekly-roast">
-        <div class="empty" style="padding:20px"><span class="emoji">🔥</span>Sync to see this week's roast</div>
-      </div>
-    </section>
-    <section>
-      <div class="section-title">🏆 Current Standings</div>
-      <div class="leaderboard-card" id="leaderboard-card"><div class="empty"><span class="emoji">🏆</span>Sync to load standings</div></div>
-    </section>
-    <section>
-      <div class="section-title">🔥 Best Gameweek</div>
-      <div class="leaderboard-card" id="best-gw-card"><div class="empty"><span class="emoji">🔥</span>Sync to load</div></div>
-    </section>
-    <section>
-      <div class="section-title">❄️ Worst Gameweek</div>
-      <div class="leaderboard-card" id="worst-gw-card"><div class="empty"><span class="emoji">❄️</span>Sync to load</div></div>
-    </section>
-    <section>
-      <div class="section-title">©️ Captain Picks This GW</div>
-      <div class="captain-picks-grid">
+    <!-- ================================================================
+         2. MY TEAM
+         ================================================================ -->
+    <div id="view-team" class="view" style="display:none">
+      <div class="page-header">
         <div>
-          <div class="captain-picks-label worst">💀 Worst Captain</div>
-          <div class="leaderboard-card" id="worst-captain-card"><div class="empty"><span class="emoji">💀</span>Sync to load</div></div>
+          <h2 class="page-title">My Squad & Live Matchday</h2>
+          <p class="page-subtitle" id="team-view-subtitle">Official synced squad, starting XI, bench order, and live event breakdown</p>
         </div>
-        <div>
-          <div class="captain-picks-label best">👑 Best Captain</div>
-          <div class="leaderboard-card" id="best-captain-card"><div class="empty"><span class="emoji">👑</span>Sync to load</div></div>
+        <div class="page-actions">
+          <div id="team-fh-toggle-wrap" style="display:none"></div>
+          <button class="btn small" id="view-toggle-team" onclick="toggleSquadView()">📋 List View</button>
+          <button class="btn small" onclick="togglePitch3D()" id="pitch-3d-btn-team">🏟️ 3D Pitch</button>
+          <button class="btn small" onclick="optimizeCurrentOrPlannerXI()">⚡ Suggest Optimal XI</button>
+          <button class="btn small primary" onclick="switchView('planner')">🗓️ Plan Future GWs →</button>
         </div>
       </div>
-    </section>
-    <section>
-      <div class="section-title">🏅 Trophy Cabinet — GW Winners</div>
-      <div class="leaderboard-card" id="trophy-cabinet"><div class="empty"><span class="emoji">🏅</span>Sync to load</div></div>
-    </section>
-    <section>
-      <div class="section-title">📊 This Week at a Glance</div>
-      <div class="leaderboard-card" id="weekly-glance"><div class="empty"><span class="emoji">📅</span>Sync to see stats</div></div>
-    </section>
-  </div>
 
-  <!-- HISTORY -->
-  <div id="view-history" class="view" style="display:none">
-    <section><div class="section-title">📈 Points per Gameweek</div>
-      <div class="chart-card"><div id="chart-points" class="empty"><span class="emoji">📈</span>Sync to see your chart</div></div>
-    </section>
-    <section><div class="section-title">🏅 Overall Rank</div>
-      <div class="chart-card"><div id="chart-rank" class="empty"><span class="emoji">🏅</span>Sync to see your rank progression</div></div>
-    </section>
-    <section><div class="section-title">⚖️ You vs Average</div>
-      <div class="chart-card"><div id="chart-average" class="empty"><span class="emoji">⚖️</span>Sync to compare</div></div>
-    </section>
-    <section><div class="section-title">🃏 Chip Usage</div>
-      <div class="chart-card" id="chip-tracker"><div class="empty"><span class="emoji">🃏</span>Sync to see chips</div></div>
-    </section>
-    <section><div class="section-title">📋 Gameweek Table</div>
-      <div class="gw-table-wrap">
-        <table class="gw-table" id="gw-table">
-          <thead><tr><th>GW</th><th>Points</th><th>Rank</th><th>Bank</th><th>Value</th><th>Transfers</th></tr></thead>
-          <tbody></tbody>
-        </table>
-      </div>
-    </section>
-  </div>
+      <div id="team-summary-banner" class="stats-grid" style="margin-bottom:18px"></div>
 
-  <!-- NEWS -->
-  <div id="view-news" class="view" style="display:none">
-    <section>
-      <div class="section-title">
-        📰 FPL & Football News
-        <span class="hint-inline">
-          <button class="view-toggle" onclick="refreshNews()" id="news-refresh-btn">🔄 Refresh</button>
-        </span>
+      <section>
+        <div id="pitch-view-team">
+          <div class="empty"><span class="emoji">⚽</span>Click Sync to load your official FPL squad</div>
+        </div>
+        <div id="list-view-team" class="squad-grid" style="display:none"></div>
+      </section>
+    </div>
+
+    <!-- ================================================================
+         3. ADVANCED SEASON PLANNER (CORE FEATURE)
+         ================================================================ -->
+    <div id="view-planner" class="view" style="display:none">
+      <div class="page-header">
+        <div>
+          <h2 class="page-title">Advanced Multi-Gameweek Season Planner</h2>
+          <p class="page-subtitle">Simulate consecutive GWs, build transfers with exact selling prices, arrange starting XIs, manage chips, and compare strategies</p>
+        </div>
+        <div class="page-actions">
+          <div class="sub-tabs" style="margin-bottom:0">
+            <button class="sub-tab active" data-pl-tab="workspace" onclick="setPlannerSubTab('workspace')">🗓️ Multi-GW Builder</button>
+            <button class="sub-tab" data-pl-tab="timeline" onclick="setPlannerSubTab('timeline')">📋 GW Cards Timeline</button>
+            <button class="sub-tab" data-pl-tab="compare" onclick="setPlannerSubTab('compare')">⚖️ Strategy Comparison</button>
+            <button class="sub-tab" data-pl-tab="chips" onclick="setPlannerSubTab('chips')">🃏 Chip Calendar</button>
+          </div>
+        </div>
       </div>
 
-      <div class="news-filters" id="news-filters">
-        <button class="news-filter active" data-filter="all" onclick="filterNews('all', this)">🌍 All</button>
-        <button class="news-filter" data-filter="en" onclick="filterNews('en', this)">🇬🇧 English</button>
-        <button class="news-filter" data-filter="ar" onclick="filterNews('ar', this)">🇸🇦 العربية</button>
-        <button class="news-filter" data-filter="nl" onclick="filterNews('nl', this)">🇳🇱 Nederlands</button>
+      <!-- SCENARIO CONTROL BAR -->
+      <div class="scenario-bar">
+        <div class="scenario-bar-left">
+          <span style="font-size:0.75rem;font-weight:700;color:var(--muted);text-transform:uppercase">Scenario:</span>
+          <select id="planner-scenario-select" class="scenario-select" onchange="selectPlannerScenario(this.value)"></select>
+          <span id="planner-preferred-badge"></span>
+          <span id="planner-shared-badge"></span>
+        </div>
+        <div class="scenario-bar-right">
+          <button class="btn small primary" onclick="openScenarioModal('new')">＋ New Scenario</button>
+          <button class="btn small" onclick="duplicateActiveScenario()">⧉ Duplicate</button>
+          <button class="btn small" onclick="renameActiveScenario()">✏️ Rename</button>
+          <button class="btn small" onclick="markPreferredScenario()">⭐ Set Preferred</button>
+          <button class="btn small danger" onclick="confirmResetActiveScenario()">↺ Reset Plan</button>
+          <button class="btn small danger" id="btn-delete-scenario" onclick="confirmDeleteActiveScenario()">🗑</button>
+        </div>
       </div>
 
-      <div class="news-updated" id="news-updated"></div>
+      <!-- SUB-VIEW A: INTERACTIVE WORKSPACE (RIBBON + VISUAL PITCH + GW CONTROLS) -->
+      <div id="planner-sub-workspace">
+        <div id="planner-gw-ribbon" class="gw-ribbon"></div>
+        <div id="planner-validation-banner"></div>
 
-      <div class="news-grid" id="news-grid">
-        <div class="empty"><span class="emoji">📰</span>Click <strong>🔄 Refresh</strong> to load the latest FPL news</div>
+        <div class="planner-workspace">
+          <!-- Left: Interactive Visual Squad Pitch for Selected GW -->
+          <div class="panel" style="margin-bottom:0">
+            <div class="section-title">
+              <span id="planner-pitch-title">GW Squad & Interactive Lineup</span>
+              <span class="hint-inline">
+                <select id="planner-formation-select" onchange="applyPlannerFormation(this.value)" style="padding:4px 8px;font-size:0.76rem" title="Change formation">
+                  <option value="">Formation...</option>
+                  <option value="3-4-3">3-4-3</option>
+                  <option value="3-5-2">3-5-2</option>
+                  <option value="4-4-2">4-4-2</option>
+                  <option value="4-3-3">4-3-3</option>
+                  <option value="4-5-1">4-5-1</option>
+                  <option value="5-3-2">5-3-2</option>
+                  <option value="5-4-1">5-4-1</option>
+                  <option value="5-2-3">5-2-3</option>
+                </select>
+                <button class="btn small" onclick="autoOptimizePlannerGW()">⚡ Auto-XI</button>
+              </span>
+            </div>
+            <div style="font-size:0.76rem;color:var(--muted);margin-bottom:10px">
+              Drag & drop (or tap two players) to swap Starting XI & Bench, change formation, set Captain / Vice-Captain, or transfer out.
+              <strong style="color:var(--cyan)">Note:</strong> Planned transfers are sandboxed here and never modify your live official FPL entry.
+            </div>
+            <div id="planner-visual-pitch"></div>
+          </div>
+
+          <!-- Right: GW Transfers, Budget, FT/Hits, Chip, Fixtures & Notes -->
+          <div style="display:flex;flex-direction:column;gap:16px">
+            <div class="panel" style="margin-bottom:0" id="planner-gw-detail-panel"></div>
+          </div>
+        </div>
       </div>
-    </section>
-  </div>
 
-  <!-- PLAYERS -->
-  <div id="view-players" class="view" style="display:none">
-    <section>
-      <div class="section-title">🔍 Search Players</div>
-      <div class="search-controls">
-        <input type="text" id="player-search" placeholder="Search by name or team..." oninput="renderPlayers()" autocomplete="off">
-        <select id="player-filter-pos" onchange="renderPlayers()">
-          <option value="">All positions</option>
-          <option value="GK">GK</option><option value="DEF">DEF</option>
-          <option value="MID">MID</option><option value="FWD">FWD</option>
-        </select>
-        <select id="player-sort" onchange="renderPlayers()">
-          <option value="total_points">Sort: Points</option>
-          <option value="now_cost">Sort: Price</option>
-          <option value="form">Sort: Form</option>
-          <option value="selected_by_percent">Sort: Ownership</option>
-        </select>
+      <!-- SUB-VIEW B: EXPANDABLE MULTI-GW TIMELINE CARDS -->
+      <div id="planner-sub-timeline" style="display:none">
+        <section>
+          <div class="section-title">
+            Consecutive Multi-Gameweek Season Timeline
+            <span class="hint-inline">
+              <button class="btn small" onclick="expandAllPlannerCards(true)">Expand Upcoming</button>
+              <button class="btn small" onclick="expandAllPlannerCards(false)">Collapse All</button>
+            </span>
+          </div>
+          <div id="planner-timeline-cards"></div>
+        </section>
       </div>
-      <div class="players-grid" id="players-grid">
-        <div class="empty"><span class="emoji">🔍</span>Sync to search players</div>
+
+      <!-- SUB-VIEW C: TRANSFER STRATEGY COMPARISON -->
+      <div id="planner-sub-compare" style="display:none">
+        <section>
+          <div class="section-title">
+            Side-by-Side Scenario & Strategy Comparison
+            <span class="hint-inline">
+              <span>Horizon:</span>
+              <select id="compare-horizon-select" onchange="renderScenarioComparison()" style="padding:4px 8px;font-size:0.78rem">
+                <option value="3">Next 3 GWs</option>
+                <option value="5" selected>Next 5 GWs</option>
+                <option value="8">Next 8 GWs</option>
+              </select>
+              <button class="btn small primary" onclick="generateExampleStrategyPresets()">✨ Generate Conservative / Aggressive / Differential Presets</button>
+            </span>
+          </div>
+          <div style="font-size:0.8rem;color:var(--muted);margin-bottom:16px;line-height:1.5">
+            Compare your saved scenarios side by side. <strong>Official FPL metrics</strong> (current prices, selling prices, free transfers, hits, official FDR) are clearly distinguished from <strong>Modelled Points Estimates</strong> (derived from form, PPG, xGI/90, minutes reliability, and fixture difficulty).
+          </div>
+          <div id="scenario-compare-container"></div>
+        </section>
       </div>
-    </section>
-  </div>
 
-</main>
+      <!-- SUB-VIEW D: CHIP CALENDAR -->
+      <div id="planner-sub-chips" style="display:none">
+        <section>
+          <div class="section-title">
+            Active Season Chip Calendar & Rules Engine
+            <span class="hint-inline" id="chip-season-rule-badge"></span>
+          </div>
+          <div id="chip-calendar-container"></div>
+        </section>
+      </div>
+    </div>
 
-<footer>
-  ⚡ FPL Command Center v13 · <a href="#" onclick="exportData();return false;">Backup</a> · <a href="#" onclick="showHelp();return false;">Help</a> · <a href="#" onclick="showShortcuts();return false;">Shortcuts</a>
-</footer>
+    <!-- ================================================================
+         4. INTELLIGENT PLAYER DATABASE & RECOMMENDATION ENGINE
+         ================================================================ -->
+    <div id="view-players" class="view" style="display:none">
+      <div class="page-header">
+        <div>
+          <h2 class="page-title">Player Intelligence & Decision Support</h2>
+          <p class="page-subtitle">Official FPL statistics (xG, xA, xGI, ICT, PPG, Form, Minutes), 2–4 player comparison, and transparent recommendations</p>
+        </div>
+        <div class="page-actions">
+          <div class="sub-tabs" style="margin-bottom:0">
+            <button class="sub-tab active" data-pldb-tab="search" onclick="setPlayerSubTab('search')">🔍 Database Explorer</button>
+            <button class="sub-tab" data-pldb-tab="compare" onclick="setPlayerSubTab('compare')">⚖️ Compare (<span id="compare-count-badge">0</span>/4)</button>
+            <button class="sub-tab" data-pldb-tab="recs" onclick="setPlayerSubTab('recs')">🎯 Recommendation Engine</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Compare Tray -->
+      <div id="player-compare-tray" class="compare-tray" style="display:none"></div>
+
+      <!-- Sub-tab 1: Database Explorer -->
+      <div id="players-sub-search">
+        <section>
+          <div class="filter-bar">
+            <div class="filter-group" style="grid-column: span 2">
+              <label for="player-search">Search Name or Club</label>
+              <input type="text" id="player-search" placeholder="e.g. Salah, Palmer, Arsenal..." oninput="renderPlayers()" autocomplete="off">
+            </div>
+            <div class="filter-group">
+              <label for="player-filter-pos">Position</label>
+              <select id="player-filter-pos" onchange="renderPlayers()">
+                <option value="">All Positions</option>
+                <option value="GK">Goalkeepers (GK)</option>
+                <option value="DEF">Defenders (DEF)</option>
+                <option value="MID">Midfielders (MID)</option>
+                <option value="FWD">Forwards (FWD)</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <label for="player-filter-club">Club</label>
+              <select id="player-filter-club" onchange="renderPlayers()">
+                <option value="">All 20 Clubs</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <label for="player-filter-max-price">Max Price</label>
+              <select id="player-filter-max-price" onchange="renderPlayers()">
+                <option value="99">Any Price</option>
+                <option value="4.5">≤ £4.5m</option>
+                <option value="5.0">≤ £5.0m</option>
+                <option value="5.5">≤ £5.5m</option>
+                <option value="6.0">≤ £6.0m</option>
+                <option value="6.5">≤ £6.5m</option>
+                <option value="7.5">≤ £7.5m</option>
+                <option value="8.5">≤ £8.5m</option>
+                <option value="10.0">≤ £10.0m</option>
+                <option value="12.0">≤ £12.0m</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <label for="player-filter-min-price">Min Price</label>
+              <select id="player-filter-min-price" onchange="renderPlayers()">
+                <option value="0">£3.5m+</option>
+                <option value="5.0">≥ £5.0m</option>
+                <option value="6.5">≥ £6.5m</option>
+                <option value="8.0">≥ £8.0m</option>
+                <option value="10.0">≥ £10.0m</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <label for="player-filter-own">Ownership</label>
+              <select id="player-filter-own" onchange="renderPlayers()">
+                <option value="">Any Ownership</option>
+                <option value="diff5">Ultra Diff (≤ 5%)</option>
+                <option value="diff10">Differential (≤ 10%)</option>
+                <option value="diff20">Mid-Owned (≤ 20%)</option>
+                <option value="template">Template (≥ 25%)</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <label for="player-filter-mins">Min Minutes</label>
+              <select id="player-filter-mins" onchange="renderPlayers()">
+                <option value="0">Any Minutes</option>
+                <option value="180">180+ mins</option>
+                <option value="450">450+ mins</option>
+                <option value="800">800+ mins</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <label for="player-filter-form">Min Form</label>
+              <select id="player-filter-form" onchange="renderPlayers()">
+                <option value="0">Any Form</option>
+                <option value="3">Form ≥ 3.0</option>
+                <option value="5">Form ≥ 5.0</option>
+                <option value="7">Form ≥ 7.0</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <label for="player-sort">Sort Metric</label>
+              <select id="player-sort" onchange="renderPlayers()">
+                <option value="total_points">Total Points</option>
+                <option value="form">Recent Form</option>
+                <option value="points_per_game">Points / Game (PPG)</option>
+                <option value="expected_goal_involvements">xGI (Expected GI)</option>
+                <option value="expected_goals">xG (Expected Goals)</option>
+                <option value="expected_assists">xA (Expected Assists)</option>
+                <option value="ict_index">ICT Index</option>
+                <option value="now_cost">Current Price</option>
+                <option value="selected_by_percent">Ownership %</option>
+                <option value="minutes">Minutes Played</option>
+                <option value="value_score">Value (Pts / £m)</option>
+                <option value="bonus">Bonus Points</option>
+                <option value="clean_sheets">Clean Sheets</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px">
+            <div id="players-result-summary" style="font-size:0.8rem;color:var(--muted)"></div>
+            <button class="btn small" onclick="resetPlayerFilters()">↺ Reset Filters</button>
+          </div>
+
+          <div id="players-table-container" class="table-wrap"></div>
+        </section>
+      </div>
+
+      <!-- Sub-tab 2: 2–4 Player Comparison -->
+      <div id="players-sub-compare" style="display:none">
+        <section>
+          <div class="section-title">
+            Player Comparison Matrix & Visual Profile (2–4 Players)
+            <span class="hint-inline">
+              <button class="btn small" onclick="clearComparePlayers()">Clear Selection</button>
+            </span>
+          </div>
+          <div id="player-comparison-content"></div>
+        </section>
+      </div>
+
+      <!-- Sub-tab 3: Player Recommendation Engine -->
+      <div id="players-sub-recs" style="display:none">
+        <section>
+          <div class="section-title">
+            Transparent FPL Decision-Support & Recommendation Engine
+            <span class="hint-inline"><span class="badge cyan">Official Stats + Fixture Model</span></span>
+          </div>
+          <div id="recommendation-engine-content"></div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ================================================================
+         5. FIXTURE EXPLORER
+         ================================================================ -->
+    <div id="view-fixtures" class="view" style="display:none">
+      <div class="page-header">
+        <div>
+          <h2 class="page-title">Premier League Fixture Explorer</h2>
+          <p class="page-subtitle">Interactive FDR ticker, Double/Blank GW detector, squad schedule, and 2-club swing comparator</p>
+        </div>
+        <div class="page-actions">
+          <div class="sub-tabs" style="margin-bottom:0">
+            <button class="sub-tab active" data-fix-tab="ticker" onclick="setFixtureSubTab('ticker')">📅 All 20 Clubs Ticker</button>
+            <button class="sub-tab" data-fix-tab="mysquad" onclick="setFixtureSubTab('mysquad')">⚽ My Squad Schedule</button>
+            <button class="sub-tab" data-fix-tab="clubcomp" onclick="setFixtureSubTab('clubcomp')">⚔️ Compare Two Clubs</button>
+            <button class="sub-tab" data-fix-tab="matchweek" onclick="setFixtureSubTab('matchweek')">🏟️ Matchweek Schedule</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="fixtures-content-area"></div>
+    </div>
+
+    <!-- ================================================================
+         6. FAMILY LEAGUE — SALIKI FAMILY COMPETITION
+         ================================================================ -->
+    <div id="view-leaderboard" class="view" style="display:none">
+      <div class="page-header">
+        <div>
+          <h2 class="page-title">Saliki Family League</h2>
+          <p class="page-subtitle">Private competition standings, weekly challenges, season trophy cabinet, and friendly family rivalry</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn small" onclick="openNicknamesModal()">✏️ Edit Nicknames</button>
+          <button class="btn small primary" onclick="switchView('history');setHistorySubTab('h2h')">⚔️ Head-to-Head Arena →</button>
+        </div>
+      </div>
+
+      <!-- Podium -->
+      <div id="family-podium-container"></div>
+
+      <!-- Detailed Standings Table -->
+      <section>
+        <div class="section-title">
+          Official Family Standings & Progression
+          <span class="hint-inline" id="family-gw-label"></span>
+        </div>
+        <div class="leaderboard-card" id="leaderboard-card">
+          <div class="empty">Sync to load Saliki Family standings</div>
+        </div>
+      </section>
+
+      <!-- Family Challenges & Weekly Awards -->
+      <section>
+        <div class="section-title">
+          Family Challenges & Season Awards
+          <span class="hint-inline"><span class="badge gold">Live Computed</span></span>
+        </div>
+        <div id="family-challenges-grid" class="awards-grid"></div>
+      </section>
+
+      <!-- Friendly Family Rivalry & Weekly Roast -->
+      <section>
+        <div class="section-title">
+          Weekly Family Rivalry & WhatsApp Report
+          <span class="hint-inline">Friendly banter · WhatsApp-ready</span>
+        </div>
+        <div class="roast-card" id="weekly-roast">
+          <div class="empty">Sync to generate this week's family report</div>
+        </div>
+      </section>
+
+      <div class="grid-2">
+        <section>
+          <div class="section-title">👑 Best & 💀 Worst Captain Decisions</div>
+          <div class="grid-2" style="gap:12px">
+            <div>
+              <div style="font-size:0.76rem;font-weight:700;color:var(--gold);margin-bottom:8px">👑 Best Captain Hauls</div>
+              <div class="leaderboard-card" id="best-captain-card"><div class="empty">Sync to scan</div></div>
+            </div>
+            <div>
+              <div style="font-size:0.76rem;font-weight:700;color:var(--red);margin-bottom:8px">💀 Captain Heartbreaks</div>
+              <div class="leaderboard-card" id="worst-captain-card"><div class="empty">Sync to scan</div></div>
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <div class="section-title">🔥 Season Highs & ❄️ Season Lows</div>
+          <div style="display:flex;flex-direction:column;gap:12px">
+            <div class="leaderboard-card" id="best-gw-card"></div>
+            <div class="leaderboard-card" id="worst-gw-card"></div>
+          </div>
+        </section>
+      </div>
+
+      <section>
+        <div class="section-title">🏅 Season Trophy Cabinet — Weekly Winners</div>
+        <div class="leaderboard-card" id="trophy-cabinet">
+          <div class="empty">Sync to populate weekly winners</div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ================================================================
+         7. STATISTICS & SEASON HISTORY
+         ================================================================ -->
+    <div id="view-history" class="view" style="display:none">
+      <div class="page-header">
+        <div>
+          <h2 class="page-title">Statistics, Season History & Head-to-Head</h2>
+          <p class="page-subtitle">Deep manager analytics, all-5-family comparisons, bench/hit efficiency, and H2H records</p>
+        </div>
+        <div class="page-actions">
+          <div class="sub-tabs" style="margin-bottom:0">
+            <button class="sub-tab active" data-hist-tab="personal" onclick="setHistorySubTab('personal')">📈 My Season Analytics</button>
+            <button class="sub-tab" data-hist-tab="familyrace" onclick="setHistorySubTab('familyrace')">🏁 5-Manager Comparison</button>
+            <button class="sub-tab" data-hist-tab="h2h" onclick="setHistorySubTab('h2h')">⚔️ Head-to-Head (H2H)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Personal Analytics -->
+      <div id="history-sub-personal">
+        <div id="history-efficiency-kpis" class="stats-grid" style="margin-bottom:20px"></div>
+
+        <div class="grid-2">
+          <section>
+            <div class="section-title">Points per Gameweek vs Overall Average</div>
+            <div class="chart-card" id="chart-points"></div>
+          </section>
+          <section>
+            <div class="section-title">Overall Rank Progression (Inverted: Top = Higher Rank)</div>
+            <div class="chart-card" id="chart-rank"></div>
+          </section>
+        </div>
+
+        <div class="grid-2">
+          <section>
+            <div class="section-title">Bench Points & Transfer Hit Efficiency</div>
+            <div class="chart-card" id="chart-bench-hits"></div>
+          </section>
+          <section>
+            <div class="section-title">Official Chip Performance & ROI</div>
+            <div id="chip-tracker"></div>
+          </section>
+        </div>
+
+        <section>
+          <div class="section-title">Complete Gameweek Ledger</div>
+          <div class="table-wrap">
+            <table class="data-table" id="gw-table">
+              <thead>
+                <tr>
+                  <th>GW</th>
+                  <th class="num">Points</th>
+                  <th class="num">FPL Avg</th>
+                  <th class="num">Diff</th>
+                  <th class="num">GW Rank</th>
+                  <th class="num">Overall Rank</th>
+                  <th class="num">Bench Pts</th>
+                  <th class="num">Transfers (Hit)</th>
+                  <th class="num">Bank</th>
+                  <th class="num">Squad Value</th>
+                  <th>Chip</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- 5-Manager Multi-Comparison -->
+      <div id="history-sub-familyrace" style="display:none">
+        <section>
+          <div class="section-title">Cumulative Points Race — All 5 Saliki Family Managers</div>
+          <div class="chart-card" id="chart-family-race"></div>
+        </section>
+        <section>
+          <div class="section-title">Family Manager Efficiency & Consistency Matrix</div>
+          <div id="family-efficiency-table" class="table-wrap"></div>
+        </section>
+      </div>
+
+      <!-- Head-to-Head Arena -->
+      <div id="history-sub-h2h" style="display:none">
+        <section>
+          <div class="section-title">Saliki Family Head-to-Head Comparison</div>
+          <div class="h2h-presets" id="h2h-preset-buttons"></div>
+          <div class="field-row" style="margin-bottom:16px;max-width:600px">
+            <div>
+              <label style="font-size:0.72rem;color:var(--muted);font-weight:700">Manager A</label>
+              <select id="h2h-select-a" onchange="renderH2HArena()"></select>
+            </div>
+            <div>
+              <label style="font-size:0.72rem;color:var(--muted);font-weight:700">Manager B</label>
+              <select id="h2h-select-b" onchange="renderH2HArena()"></select>
+            </div>
+          </div>
+          <div id="h2h-arena-output"></div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ================================================================
+         8. NEWS & UPDATES
+         ================================================================ -->
+    <div id="view-news" class="view" style="display:none">
+      <div class="page-header">
+        <div>
+          <h2 class="page-title">FPL News, Official Injury Feed & Community</h2>
+          <p class="page-subtitle">Authoritative Premier League availability updates + live multilingual FPL community feeds</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn small primary" onclick="refreshNews(true)" id="news-refresh-btn">↻ Refresh Feeds</button>
+        </div>
+      </div>
+
+      <div class="sub-tabs">
+        <button class="sub-tab active" data-news-tab="official" onclick="setNewsSubTab('official')">🏥 Official FPL Team & Injury News</button>
+        <button class="sub-tab" data-news-tab="community" onclick="setNewsSubTab('community')">🌐 Community Feeds (EN / AR / NL)</button>
+      </div>
+
+      <div id="news-sub-official">
+        <section>
+          <div class="section-title">
+            Official FPL Player Status & Availability Alerts
+            <span class="hint-inline">
+              <select id="official-news-filter" onchange="renderOfficialInjuryNews()" style="padding:4px 8px;font-size:0.78rem">
+                <option value="mysquad">My Squad Alerts First</option>
+                <option value="highown">High Ownership (≥ 10%)</option>
+                <option value="recent">Most Recently Updated</option>
+              </select>
+            </span>
+          </div>
+          <div id="official-news-grid" class="news-grid"></div>
+        </section>
+      </div>
+
+      <div id="news-sub-community" style="display:none">
+        <section>
+          <div class="section-title">
+            Community RSS Feeds
+            <span class="hint-inline" id="news-updated"></span>
+          </div>
+          <div style="display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap" id="news-filters">
+            <button class="btn small primary news-filter active" data-filter="all" onclick="filterNews('all', this)">🌍 All Languages</button>
+            <button class="btn small news-filter" data-filter="en" onclick="filterNews('en', this)">🇬🇧 English</button>
+            <button class="btn small news-filter" data-filter="ar" onclick="filterNews('ar', this)">🇸🇦 العربية</button>
+            <button class="btn small news-filter" data-filter="nl" onclick="filterNews('nl', this)">🇳🇱 Nederlands</button>
+          </div>
+          <div class="news-grid" id="news-grid">
+            <div class="empty">Click Refresh Feeds to fetch latest community posts</div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ================================================================
+         9. SETTINGS & SHARED CLOUD INFRASTRUCTURE
+         ================================================================ -->
+    <div id="view-settings" class="view" style="display:none">
+      <div class="page-header">
+        <div>
+          <h2 class="page-title">Settings, Cloud Sync & Data Safety</h2>
+          <p class="page-subtitle">Personalize your manager profile, configure shared family cloud sync, and manage validated JSON backups</p>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- Manager Profile & Preferences -->
+        <section>
+          <div class="section-title">Manager Profile & Interface Preferences</div>
+          <div class="field">
+            <label for="set-manager-name">Display Name</label>
+            <input type="text" id="set-manager-name" placeholder="Your name">
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="set-team-id">Active FPL Team ID</label>
+              <input type="number" id="set-team-id" inputmode="numeric">
+            </div>
+            <div class="field">
+              <label for="set-horizon">Default Planner Horizon</label>
+              <select id="set-horizon">
+                <option value="5">5 Gameweeks</option>
+                <option value="8">8 Gameweeks</option>
+                <option value="12">12 Gameweeks</option>
+                <option value="38">Full Remainder of Season</option>
+              </select>
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="set-theme">Color Theme</label>
+              <select id="set-theme" onchange="applyThemeFromSettings(this.value)">
+                <option value="dark">Dark Navy Analytics (Default)</option>
+                <option value="light">Clean Daylight Mode</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="set-pitch-style">Default Pitch Perspective</label>
+              <select id="set-pitch-style">
+                <option value="3d">3D Stadium Turf</option>
+                <option value="2d">2D Tactical Board</option>
+              </select>
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="set-ft-override">Manual Free Transfers Override (Next GW)</label>
+              <input type="number" id="set-ft-override" min="1" max="5" step="1" placeholder="Auto-calculated from FPL">
+            </div>
+            <div class="field">
+              <label for="set-bank-override">Manual Bank Override (£m)</label>
+              <input type="number" id="set-bank-override" min="0" max="50" step="0.1" placeholder="Auto-synced from FPL">
+            </div>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">
+            <button class="btn primary" onclick="saveSettingsProfile()">💾 Save Preferences</button>
+            <button class="btn" onclick="openNicknamesModal()">✏️ Family Nicknames</button>
+          </div>
+        </section>
+
+        <!-- Data Backup, Migration & Safe Recovery -->
+        <section>
+          <div class="section-title">Data Safety, Backup & Validated Restore</div>
+          <p style="font-size:0.82rem;color:var(--muted);line-height:1.55;margin-bottom:16px">
+            All saved plans, scenarios, nicknames, and migrated v13 plans are protected locally. Export a full JSON backup before switching devices, or restore from any v13 or v2.0 backup file with automatic schema validation and rollback recovery.
+          </p>
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <button class="btn primary" onclick="exportData()">⬇ Export Complete JSON Backup (v2.0 + Legacy)</button>
+            <label class="btn" style="cursor:pointer">
+              ⬆ Restore from JSON Backup File
+              <input type="file" id="import-json-input" accept=".json,application/json" style="display:none" onchange="handleImportFile(event)">
+            </label>
+            <button class="btn" onclick="restoreV13Snapshot()" id="btn-restore-v13">↺ Recover Automatic Pre-Upgrade v13 Snapshot</button>
+            <button class="btn danger" onclick="confirmSafeReset()">🗑 Reset Current Manager Plans (Preserves Team ID)</button>
+          </div>
+          <div id="storage-health-box" style="margin-top:16px"></div>
+        </section>
+      </div>
+
+      <!-- Shared Family Cloud Sync (Supabase Integration) -->
+      <section>
+        <div class="section-title">
+          Shared Family Cloud Access (Optional Supabase Backend)
+          <span class="hint-inline" id="cloud-sync-status-pill"></span>
+        </div>
+        <div class="grid-2">
+          <div>
+            <p style="font-size:0.82rem;color:var(--muted);line-height:1.55;margin-bottom:14px">
+              <strong>How Shared Access Works:</strong> Standings, H2H, weekly awards, and trophy cabinets for all 5 family managers are <em>already shared live</em> across every device via the official FPL API. Connecting a free family <strong>Supabase</strong> project additionally unlocks cross-device sync for private transfer scenarios, opt-in shared plans, and shared family nicknames — protected by Row-Level Security (RLS) so no manager can overwrite another's private plans.
+            </p>
+            <div class="field">
+              <label for="supa-url">Supabase Project URL (Public)</label>
+              <input type="url" id="supa-url" placeholder="https://your-project-ref.supabase.co">
+            </div>
+            <div class="field">
+              <label for="supa-anon-key">Supabase Publishable Anon Key (Safe for Client with RLS — Never Service Role)</label>
+              <input type="text" id="supa-anon-key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...">
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn primary" onclick="saveSupabaseConfig()">Save Connection</button>
+              <button class="btn" onclick="downloadSupabaseSchema()">⬇ Download supabase_schema.sql</button>
+              <button class="btn danger" onclick="disconnectSupabase()">Disconnect</button>
+            </div>
+          </div>
+
+          <div id="supabase-auth-panel" class="tb-player-box"></div>
+        </div>
+      </section>
+    </div>
+
+  </main>
+
+  <footer>
+    <div>FPL Command Center 2.0 · Saliki Family League Edition</div>
+    <div style="display:flex;gap:14px;flex-wrap:wrap">
+      <a href="#" onclick="exportData();return false;">JSON Backup</a>
+      <a href="#" onclick="showHelp();return false;">Guide</a>
+      <a href="#" onclick="showShortcuts();return false;">Shortcuts</a>
+      <a href="#" onclick="switchView('settings');return false;">Settings</a>
+    </div>
+  </footer>
 
 </div>
 
-<!-- ============ MODALS ============ -->
+<!-- ==================== MODALS ==================== -->
 
-<div class="modal-overlay" id="action-modal">
-  <div class="modal action-modal">
-    <div class="modal-handle"></div>
-    <h3 id="action-modal-title">Player Actions</h3>
-    <div id="action-modal-content"></div>
-    <div class="modal-actions">
-      <button class="btn primary" onclick="closeModal('action-modal')">Close</button>
+<!-- 1. ADVANCED TRANSFER BUILDER MODAL -->
+<div class="modal-overlay" id="transfer-modal">
+  <div class="modal wide">
+    <div class="modal-header">
+      <h3 id="transfer-modal-title">Advanced Transfer Builder</h3>
+      <button class="modal-close" onclick="closeModal('transfer-modal')">✕</button>
     </div>
+    <div id="transfer-modal-body"></div>
   </div>
 </div>
 
-<div class="modal-overlay" id="swap-modal">
-  <div class="modal swap-modal">
-    <div class="modal-handle"></div>
-    <h3 id="swap-modal-title">Swap Player</h3>
-    <p style="color:var(--muted);font-size:0.85rem;margin-bottom:14px" id="swap-modal-sub">Choose who to bring in:</p>
-    <div id="swap-modal-content"></div>
-    <div class="modal-actions">
-      <button class="btn" onclick="closeModal('swap-modal')">Cancel</button>
-    </div>
-  </div>
-</div>
-
-<div class="modal-overlay" id="player-modal">
-  <div class="modal">
-    <div class="modal-handle"></div>
-    <h3 id="player-modal-title">Add Player</h3>
-    <div class="field"><label>Player Name</label><input type="text" id="p-name" placeholder="e.g. Mohamed Salah" autocomplete="off" list="all-players-list"><datalist id="all-players-list"></datalist></div>
-    <div class="field-row">
-      <div class="field"><label>Position</label>
-        <select id="p-pos"><option value="GK">GK</option><option value="DEF">DEF</option><option value="MID" selected>MID</option><option value="FWD">FWD</option></select>
-      </div>
-      <div class="field"><label>Price (£m)</label><input type="number" id="p-price" step="0.1" min="3.5" max="20"></div>
-    </div>
-    <div class="field"><label>Team (optional)</label><input type="text" id="p-team" placeholder="e.g. LIV"></div>
-    <div class="modal-actions">
-      <button class="btn" onclick="closeModal('player-modal')">Cancel</button>
-      <button class="btn primary" onclick="savePlayer()">Save</button>
-    </div>
-  </div>
-</div>
-
-<div class="modal-overlay" id="budget-modal">
-  <div class="modal">
-    <div class="modal-handle"></div>
-    <h3>Set Budget & Bank</h3>
-    <div class="field"><label>Total Budget (£m)</label><input type="number" id="b-budget" step="0.1" min="0"></div>
-    <div class="field"><label>Bank Available (£m)</label><input type="number" id="b-bank" step="0.1" min="0"></div>
-    <div class="modal-actions">
-      <button class="btn" onclick="closeModal('budget-modal')">Cancel</button>
-      <button class="btn primary" onclick="saveBudget()">Save</button>
-    </div>
-  </div>
-</div>
-
-<div class="modal-overlay" id="ft-modal">
-  <div class="modal">
-    <div class="modal-handle"></div>
-    <h3>Set Free Transfers</h3>
-    <div class="field"><label>Free Transfers Available</label><input type="number" id="ft-value" step="1" min="0" max="5"></div>
-    <div class="modal-actions">
-      <button class="btn" onclick="closeModal('ft-modal')">Cancel</button>
-      <button class="btn primary" onclick="saveFT()">Save</button>
-    </div>
-  </div>
-</div>
-
-<div class="modal-overlay" id="plan-modal">
-  <div class="modal">
-    <div class="modal-handle"></div>
-    <h3 id="plan-modal-title">Add Transfer Plan</h3>
-    <div class="field"><label>Gameweek</label><input type="number" id="pl-gw" min="1" max="38" value="1"></div>
-    <div class="field-row">
-      <div class="field">
-        <label>OUT — Player</label>
-        <input type="text" id="pl-out" placeholder="Start typing..." autocomplete="off" list="squad-players-list" oninput="onOutPlayerChange()">
-        <datalist id="squad-players-list"></datalist>
-      </div>
-      <div class="field"><label>OUT — Price (£m)</label><input type="number" id="pl-out-price" step="0.1"></div>
-    </div>
-    <div class="field-row">
-      <div class="field">
-        <label>IN — Player</label>
-        <input type="text" id="pl-in" placeholder="Start typing..." autocomplete="off" list="all-players-list2" oninput="onInPlayerChange()">
-        <datalist id="all-players-list2"></datalist>
-      </div>
-      <div class="field"><label>IN — Price (£m)</label><input type="number" id="pl-in-price" step="0.1"></div>
-    </div>
-    <div class="field-row">
-      <div class="field">
-        <label>👑 Captain for this GW</label>
-        <input type="text" id="pl-captain" placeholder="e.g. Salah" autocomplete="off" list="captain-options">
-        <datalist id="captain-options"></datalist>
-      </div>
-      <div class="field">
-        <label>🎗️ Vice-Captain</label>
-        <input type="text" id="pl-vice" placeholder="e.g. Palmer" autocomplete="off" list="captain-options-2">
-        <datalist id="captain-options-2"></datalist>
-      </div>
-    </div>
-    <div class="field-row">
-      <div class="field"><label>Chip (optional)</label>
-        <select id="pl-chip">
-          <option value="">None</option>
-          <option value="WC">🃏 Wildcard</option>
-          <option value="BB">🎲 Bench Boost</option>
-          <option value="TC">⚡ Triple Captain</option>
-          <option value="FH">🏠 Free Hit</option>
-        </select>
-      </div>
-      <div class="field"><label>Free Transfers after?</label>
-        <input type="number" id="pl-ft-after" min="0" max="5" step="1" placeholder="e.g. 1">
-      </div>
-    </div>
-    <div class="field">
-      <label>📝 Note / reasoning</label>
-      <textarea id="pl-note" placeholder="e.g. Fixtures swing, differential pick..." style="min-height:70px"></textarea>
-    </div>
-    <div id="pl-bank-impact" class="plan-bank-impact"></div>
-    <div id="pl-hit-warning" class="plan-hit-warning" style="display:none"></div>
-    <div id="pl-fixtures-preview" class="fixtures-preview"></div>
-    <div class="modal-actions">
-      <button class="btn danger" onclick="deletePlanFromModal()" id="pl-delete-btn" style="display:none;margin-right:auto">🗑 Delete</button>
-      <button class="btn" onclick="closeModal('plan-modal')">Cancel</button>
-      <button class="btn primary" onclick="savePlan()">Save</button>
-    </div>
-  </div>
-</div>
-
+<!-- 2. DEEP PLAYER PROFILE MODAL -->
 <div class="modal-overlay" id="perf-modal">
-  <div class="modal perf-modal">
-    <div class="modal-handle"></div>
+  <div class="modal medium">
+    <div class="modal-header">
+      <h3 id="perf-modal-title">Player Intelligence Profile</h3>
+      <button class="modal-close" onclick="closeModal('perf-modal')">✕</button>
+    </div>
     <div id="perf-modal-content"></div>
   </div>
 </div>
 
-<!-- NEW: Nicknames editor -->
+<!-- 3. SQUAD PLAYER QUICK ACTIONS MODAL -->
+<div class="modal-overlay" id="action-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="action-modal-title">Player Actions</h3>
+      <button class="modal-close" onclick="closeModal('action-modal')">✕</button>
+    </div>
+    <div id="action-modal-content"></div>
+  </div>
+</div>
+
+<!-- 4. SCENARIO CREATE / TEMPLATE MODAL -->
+<div class="modal-overlay" id="scenario-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="scenario-modal-title">Create Strategy Scenario</h3>
+      <button class="modal-close" onclick="closeModal('scenario-modal')">✕</button>
+    </div>
+    <div class="field">
+      <label for="sc-name-input">Scenario Name</label>
+      <input type="text" id="sc-name-input" placeholder="e.g. Scenario A — Conservative Fixture Swing" maxlength="50">
+    </div>
+    <div class="field">
+      <label for="sc-template-select">Starting Strategy Template</label>
+      <select id="sc-template-select">
+        <option value="blank">Clean Baseline (Start from Real Permanent Squad)</option>
+        <option value="conservative">Conservative — Bank FTs, Zero Hits, Fixture Focus</option>
+        <option value="aggressive">Aggressive — Target High-Upside Form Swings</option>
+        <option value="differential">Differential — Low-Owned (&lt;10%) Rank Climbers</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="sc-desc-input">Strategy Notes (Optional)</label>
+      <textarea id="sc-desc-input" rows="3" placeholder="Key objectives, chip target GWs, risk tolerance..."></textarea>
+    </div>
+    <div class="field" style="display:flex;align-items:center;gap:8px">
+      <input type="checkbox" id="sc-share-check" style="width:auto">
+      <label for="sc-share-check" style="margin:0;cursor:pointer">Allow sharing this scenario with family members (when Cloud Sync is active)</label>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal('scenario-modal')">Cancel</button>
+      <button class="btn primary" onclick="confirmCreateScenario()">Create Scenario</button>
+    </div>
+  </div>
+</div>
+
+<!-- 5. NICKNAMES MODAL -->
 <div class="modal-overlay" id="nicknames-modal">
   <div class="modal">
-    <div class="modal-handle"></div>
-    <h3>✏️ Edit Nicknames</h3>
-    <p style="color:var(--muted);font-size:0.8rem;margin-bottom:14px;line-height:1.5">
-      These are the funny names used in the WhatsApp roast. The last-place player gets a rotating shame nickname automatically.
+    <div class="modal-header">
+      <h3>Edit Saliki Family Nicknames</h3>
+      <button class="modal-close" onclick="closeModal('nicknames-modal')">✕</button>
+    </div>
+    <p style="color:var(--muted);font-size:0.82rem;margin-bottom:14px;line-height:1.5">
+      Custom nicknames appear in the Family League standings and weekly WhatsApp reports. Last place still receives a friendly rotating Wooden Spoon title.
     </p>
     <div id="nicknames-form"></div>
     <div class="modal-actions">
-      <button class="btn" onclick="resetNicknames()">↺ Reset Default</button>
+      <button class="btn" onclick="resetNicknames()" style="margin-right:auto">↺ Defaults</button>
       <button class="btn" onclick="closeModal('nicknames-modal')">Cancel</button>
-      <button class="btn primary" onclick="saveNicknames()">Save</button>
+      <button class="btn primary" onclick="saveNicknames()">Save Nicknames</button>
     </div>
   </div>
 </div>
 
+<!-- 6. ACCESSIBLE CONFIRMATION DIALOG -->
+<div class="modal-overlay" id="confirm-modal">
+  <div class="modal" style="max-width:440px">
+    <div class="modal-header">
+      <h3 id="confirm-modal-title">Confirm Action</h3>
+      <button class="modal-close" onclick="resolveConfirmModal(false)">✕</button>
+    </div>
+    <p id="confirm-modal-message" style="font-size:0.9rem;color:var(--text-secondary);line-height:1.55"></p>
+    <div class="modal-actions">
+      <button class="btn" onclick="resolveConfirmModal(false)">Cancel</button>
+      <button class="btn danger" id="confirm-modal-ok" onclick="resolveConfirmModal(true)">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<!-- 7. GUIDE MODAL -->
 <div class="modal-overlay" id="help-modal">
-  <div class="modal">
-    <div class="modal-handle"></div>
-    <h3>❓ How it works</h3>
-    <div style="font-size:0.88rem;line-height:1.7;color:var(--muted)">
-      <p><strong style="color:var(--text)">1. Auto-sync</strong> — pulls fresh FPL data when you return to the tab (if >30 min old).</p>
-      <p style="margin-top:10px"><strong style="color:var(--text)">2. My Team tab</strong> — Pitch/List view with player faces.</p>
-      <p style="margin-top:10px"><strong style="color:var(--text)">3. Planner tab</strong> — Current GW score at top, then plan the next GW below.</p>
-      <p style="margin-top:10px"><strong style="color:var(--text)">4. News tab</strong> — live tweets from top FPL accounts in English, Arabic & Dutch.</p>
-      <p style="margin-top:10px"><strong style="color:var(--text)">5. League tab</strong> — Weekly Roast you can copy to WhatsApp, with funny nicknames per family member and a savage burn for last place. Tap <strong>✏️ Names</strong> to edit the nicknames.</p>
-      <p style="margin-top:10px"><strong style="color:var(--text)">6. Player details</strong> — click any player to see full performance breakdown.</p>
+  <div class="modal medium">
+    <div class="modal-header">
+      <h3>FPL Command Center 2.0 — Quick Guide</h3>
+      <button class="modal-close" onclick="closeModal('help-modal')">✕</button>
+    </div>
+    <div style="font-size:0.86rem;line-height:1.65;color:var(--text-secondary);display:flex;flex-direction:column;gap:10px">
+      <p><strong style="color:var(--cyan)">1. Advanced Multi-GW Season Planner:</strong> Plan transfers, formations, captaincy, and chips across multiple consecutive gameweeks. Bank balance, exact 50% sell-on prices, club 3-player limits, rolling Free Transfers (up to 5), and Free Hit squad reversions are calculated automatically.</p>
+      <p><strong style="color:var(--cyan)">2. Strategy Comparison:</strong> Create multiple scenarios (e.g., Conservative, Aggressive, Differential) and compare budget, hits, fixture difficulty, and modelled upside side by side.</p>
+      <p><strong style="color:var(--cyan)">3. Free Hit Intelligence:</strong> If you played Free Hit in the current GW, My Team lets you inspect your live Free Hit score while the Planner automatically starts next GW from your permanent pre-Free Hit squad.</p>
+      <p><strong style="color:var(--cyan)">4. Player Intelligence & Fixtures:</strong> Filter all Premier League players by xG, xA, xGI, PPG, ICT, minutes, and ownership; compare 2–4 players visually; and explore club fixture swings.</p>
+      <p><strong style="color:var(--cyan)">5. Saliki Family League:</strong> Live standings, weekly challenges, H2H arena for all 5 family managers, trophy cabinet, and WhatsApp roast reports.</p>
     </div>
     <div class="modal-actions">
-      <button class="btn primary" onclick="closeModal('help-modal')">Got it</button>
+      <button class="btn primary" onclick="closeModal('help-modal')">Got It</button>
     </div>
   </div>
 </div>
 
+<!-- 8. KEYBOARD SHORTCUTS MODAL -->
 <div class="modal-overlay" id="shortcuts-modal">
-  <div class="modal">
-    <div class="modal-handle"></div>
-    <h3>⌨️ Keyboard Shortcuts</h3>
-    <div class="shortcuts-list">
-      <div class="shortcut-row"><kbd>N</kbd><span>New transfer plan</span></div>
-      <div class="shortcut-row"><kbd>S</kbd><span>Sync from FPL</span></div>
-      <div class="shortcut-row"><kbd>D</kbd><span>Dashboard tab</span></div>
-      <div class="shortcut-row"><kbd>T</kbd><span>My Team tab</span></div>
-      <div class="shortcut-row"><kbd>P</kbd><span>Planner tab</span></div>
-      <div class="shortcut-row"><kbd>L</kbd><span>Family League tab</span></div>
-      <div class="shortcut-row"><kbd>H</kbd><span>My History tab</span></div>
-      <div class="shortcut-row"><kbd>V</kbd><span>Toggle Pitch / List view</span></div>
-      <div class="shortcut-row"><kbd>Esc</kbd><span>Close any modal</span></div>
+  <div class="modal" style="max-width:440px">
+    <div class="modal-header">
+      <h3>Keyboard Shortcuts</h3>
+      <button class="modal-close" onclick="closeModal('shortcuts-modal')">✕</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px;font-size:0.85rem">
+      <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)"><span>Sync Official FPL Data</span><span class="badge">S</span></div>
+      <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)"><span>Dashboard</span><span class="badge">1 / D</span></div>
+      <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)"><span>My Team</span><span class="badge">2 / T</span></div>
+      <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)"><span>Advanced Season Planner</span><span class="badge">3 / P</span></div>
+      <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)"><span>Player Database</span><span class="badge">4</span></div>
+      <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)"><span>Fixture Explorer</span><span class="badge">5 / F</span></div>
+      <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)"><span>Family League</span><span class="badge">6 / L</span></div>
+      <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)"><span>Statistics & History</span><span class="badge">7 / H</span></div>
+      <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)"><span>News & Updates</span><span class="badge">8</span></div>
+      <div style="display:flex;justify-content:space-between;padding:6px 0"><span>Settings</span><span class="badge">9</span></div>
     </div>
     <div class="modal-actions">
-      <button class="btn primary" onclick="closeModal('shortcuts-modal')">Got it</button>
+      <button class="btn primary" onclick="closeModal('shortcuts-modal')">Close</button>
     </div>
   </div>
 </div>
 
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<!-- Modular Application Architecture (Zero-Build GitHub Pages & Local Compatible) -->
+<script src="js/storage.js"></script>
+<script src="js/api.js"></script>
+<script src="js/fpl-data.js"></script>
+<script src="js/planner.js"></script>
+<script src="js/intelligence.js"></script>
+<script src="js/family.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
