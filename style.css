@@ -1560,6 +1560,47 @@ input:focus, select:focus, textarea:focus {
   outline-offset: -2px;
 }
 
+/* CS% & Goals Prediction Cells & Bars */
+.fdr-combo-cell {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 78px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.25;
+  gap: 2px;
+}
+.fdr-combo-sub {
+  font-size: 0.64rem;
+  font-weight: 700;
+  opacity: 0.94;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.proj-tier-elite { background: #059669; color: #ecfdf5; }
+.proj-tier-good  { background: #10b981; color: #022c22; }
+.proj-tier-mid   { background: var(--fdr-3); color: var(--fdr-3-text); }
+.proj-tier-low   { background: #e11d48; color: #fff1f2; }
+.proj-tier-vlow  { background: #881337; color: #ffe4e6; }
+
+.prob-bar-track {
+  width: 100%;
+  height: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.prob-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
 /* Player Compare Tray */
 .compare-tray {
   display: flex;
