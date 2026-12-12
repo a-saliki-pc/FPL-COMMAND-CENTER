@@ -490,6 +490,217 @@ const FplData = (() => {
     };
   }
 
+  /* ---------- Poisson Clean Sheet (CS%) & Goals Scored Prediction Engine ---------- */
+  let cachedPoissonKey = '';
+  let cachedPoissonModel = null;
+
+  function clamp(val, min, max) {
+    return Math.max(min, Math.min(max, val));
+  }
+
+  function buildPoissonTeamModel(bootstrap, allFixtures = []) {
+    const teams = bootstrap?.teams || [];
+    const elements = bootstrap?.elements || [];
+    const finished = (allFixtures || []).filter(
+      f => (f.finished || f.finished_provisional) && f.team_h_score !== null && f.team_a_score !== null
+    );
+
+    const cacheKey = `${teams.length}_${allFixtures.length}_${finished.length}`;
+    if (cachedPoissonModel && cachedPoissonKey === cacheKey) {
+      return cachedPoissonModel;
+    }
+
+    // 1. League baseline goals per match (Home vs Away)
+    const totalMatches = finished.length;
+    const muHome = totalMatches > 0
+      ? clamp(finished.reduce((s, f) => s + Number(f.team_h_score || 0), 0) / totalMatches, 1.15, 2.05)
+      : 1.54;
+    const muAway = totalMatches > 0
+      ? clamp(finished.reduce((s, f) => s + Number(f.team_a_score || 0), 0) / totalMatches, 0.95, 1.75)
+      : 1.22;
+    const muOverall = (muHome + muAway) / 2;
+
+    // 2. Sum official Opta player expected_goals (xG) per club
+    const clubOptaXG = {};
+    teams.forEach(t => { clubOptaXG[t.id] = 0; });
+    elements.forEach(el => {
+      if (clubOptaXG[el.team] !== undefined) {
+        clubOptaXG[el.team] += parseFloat(el.expected_goals) || 0;
+      }
+    });
+    const totalOptaXG = Object.values(clubOptaXG).reduce((a, b) => a + b, 0);
+    const avgOptaXGPerTeamMatch = (totalMatches > 0 && totalOptaXG > 0)
+      ? (totalOptaXG / (totalMatches * 2))
+      : muOverall;
+    const optaScale = avgOptaXGPerTeamMatch > 0 ? (muOverall / avgOptaXGPerTeamMatch) : 1.0;
+
+    // 3. Per-club completed match logs (chronological for recent 5-GW form)
+    const logsByTeam = {};
+    teams.forEach(t => { logsByTeam[t.id] = []; });
+    [...finished]
+      .sort((a, b) => (a.event || 0) - (b.event || 0) || (new Date(a.kickoff_time || 0) - new Date(b.kickoff_time || 0)))
+      .forEach(f => {
+        const hs = Number(f.team_h_score || 0);
+        const as = Number(f.team_a_score || 0);
+        if (logsByTeam[f.team_h]) logsByTeam[f.team_h].push({ isHome: true, gf: hs, ga: as, gw: f.event });
+        if (logsByTeam[f.team_a]) logsByTeam[f.team_a].push({ isHome: false, gf: as, ga: hs, gw: f.event });
+      });
+
+    const rawRatings = {};
+    const PRIOR_WEIGHT = 4.0; // 4-match empirical Bayes shrinkage toward Premier League mean
+
+    teams.forEach(t => {
+      const log = logsByTeam[t.id] || [];
+      const played = log.length;
+      const gf = log.reduce((s, m) => s + m.gf, 0);
+      const ga = log.reduce((s, m) => s + m.ga, 0);
+
+      const homeGames = log.filter(m => m.isHome);
+      const awayGames = log.filter(m => !m.isHome);
+      const hGF = homeGames.reduce((s, m) => s + m.gf, 0);
+      const hGA = homeGames.reduce((s, m) => s + m.ga, 0);
+      const aGF = awayGames.reduce((s, m) => s + m.gf, 0);
+      const aGA = awayGames.reduce((s, m) => s + m.ga, 0);
+
+      const recent = log.slice(-5);
+      const recPlayed = recent.length;
+      const recGfRate = recPlayed > 0 ? (recent.reduce((s, m) => s + m.gf, 0) / recPlayed) : muOverall;
+      const recGaRate = recPlayed > 0 ? (recent.reduce((s, m) => s + m.ga, 0) / recPlayed) : muOverall;
+
+      // Official FPL overall tier nudge (1..5 -> ~0.88..1.15) used inside prior
+      const tierHome = Number(t.strength_overall_home) || 3;
+      const tierAway = Number(t.strength_overall_away) || 3;
+      const tierMean = (tierHome + tierAway) / 2;
+      const priorAttMult = 1 + (tierMean - 3.2) * 0.11;
+      const priorDefMult = 1 - (tierMean - 3.2) * 0.09; // Lower = concedes fewer goals
+
+      const seasonGfRate = played > 0 ? (gf / played) : (muOverall * priorAttMult);
+      const seasonGaRate = played > 0 ? (ga / played) : (muOverall * priorDefMult);
+      const optaXgRate = played > 0 ? ((clubOptaXG[t.id] / played) * optaScale) : seasonGfRate;
+
+      // Blend: 45% actual season GF + 25% recent 5-GW GF + 30% normalized Opta xG, shrunk with prior
+      const blendedGfRate = (0.45 * seasonGfRate) + (0.25 * recGfRate) + (0.30 * optaXgRate);
+      const shrunkAttRate = ((blendedGfRate * played) + (muOverall * priorAttMult * PRIOR_WEIGHT)) / (played + PRIOR_WEIGHT);
+
+      // Blend: 65% actual season GA + 35% recent 5-GW GA, shrunk with prior
+      const blendedGaRate = (0.65 * seasonGaRate) + (0.35 * recGaRate);
+      const shrunkDefRate = ((blendedGaRate * played) + (muOverall * priorDefMult * PRIOR_WEIGHT)) / (played + PRIOR_WEIGHT);
+
+      const baseAttRatio = shrunkAttRate / muOverall;
+      const baseDefRatio = shrunkDefRate / muOverall;
+
+      const homeSpecAtt = ((hGF + 3 * muHome * priorAttMult) / (homeGames.length + 3)) / muHome;
+      const awaySpecAtt = ((aGF + 3 * muAway * priorAttMult) / (awayGames.length + 3)) / muAway;
+      const homeSpecDef = ((hGA + 3 * muAway * priorDefMult) / (homeGames.length + 3)) / muAway;
+      const awaySpecDef = ((aGA + 3 * muHome * priorDefMult) / (awayGames.length + 3)) / muHome;
+
+      rawRatings[t.id] = {
+        played,
+        gf,
+        ga,
+        optaXG: Number(clubOptaXG[t.id].toFixed(1)),
+        attHome: 0.65 * baseAttRatio + 0.35 * homeSpecAtt,
+        attAway: 0.65 * baseAttRatio + 0.35 * awaySpecAtt,
+        defHome: 0.65 * baseDefRatio + 0.35 * homeSpecDef,
+        defAway: 0.65 * baseDefRatio + 0.35 * awaySpecDef,
+      };
+    });
+
+    // Normalize across all 20 clubs so mean multiplier = 1.00
+    const ids = Object.keys(rawRatings);
+    const n = Math.max(1, ids.length);
+    const meanAttH = ids.reduce((s, id) => s + rawRatings[id].attHome, 0) / n || 1;
+    const meanAttA = ids.reduce((s, id) => s + rawRatings[id].attAway, 0) / n || 1;
+    const meanDefH = ids.reduce((s, id) => s + rawRatings[id].defHome, 0) / n || 1;
+    const meanDefA = ids.reduce((s, id) => s + rawRatings[id].defAway, 0) / n || 1;
+
+    const teamsModel = {};
+    ids.forEach(id => {
+      const r = rawRatings[id];
+      teamsModel[id] = {
+        ...r,
+        attHome: clamp(r.attHome / meanAttH, 0.52, 1.75),
+        attAway: clamp(r.attAway / meanAttA, 0.50, 1.75),
+        defHome: clamp(r.defHome / meanDefH, 0.50, 1.70),
+        defAway: clamp(r.defAway / meanDefA, 0.52, 1.75),
+      };
+    });
+
+    cachedPoissonKey = cacheKey;
+    cachedPoissonModel = { muHome, muAway, muOverall, totalFinishedMatches: totalMatches, teams: teamsModel };
+    return cachedPoissonModel;
+  }
+
+  function predictMatchOutcome(model, homeTeamId, awayTeamId) {
+    if (!model || !model.teams) {
+      return { lambdaH: 1.5, lambdaA: 1.2, csProbH: 0.30, csProbA: 0.22, csPctH: 30, csPctA: 22, twoPlusPctH: 44, twoPlusPctA: 34 };
+    }
+    const h = model.teams[homeTeamId] || { attHome: 1, defHome: 1 };
+    const a = model.teams[awayTeamId] || { attAway: 1, defAway: 1 };
+
+    const lambdaH = Number(clamp(model.muHome * h.attHome * a.defAway, 0.35, 3.60).toFixed(2));
+    const lambdaA = Number(clamp(model.muAway * a.attAway * h.defHome, 0.30, 3.30).toFixed(2));
+
+    // Poisson P(Goals = 0) = exp(-lambda_opponent)
+    const csProbH = clamp(Math.exp(-lambdaA), 0.04, 0.72);
+    const csProbA = clamp(Math.exp(-lambdaH), 0.03, 0.66);
+
+    // Poisson P(Goals >= 2) = 1 - exp(-lambda) * (1 + lambda)
+    const twoPlusH = clamp(1 - Math.exp(-lambdaH) * (1 + lambdaH), 0.05, 0.90);
+    const twoPlusA = clamp(1 - Math.exp(-lambdaA) * (1 + lambdaA), 0.04, 0.88);
+
+    return {
+      lambdaH,
+      lambdaA,
+      csProbH,
+      csProbA,
+      csPctH: Math.round(csProbH * 100),
+      csPctA: Math.round(csProbA * 100),
+      twoPlusPctH: Math.round(twoPlusH * 100),
+      twoPlusPctA: Math.round(twoPlusA * 100),
+    };
+  }
+
+  function predictTeamGWList(model, teamId, gwFixturesList = []) {
+    if (!gwFixturesList || gwFixturesList.length === 0) {
+      return { isBlank: true, isDgw: false, projGoals: 0, projConceded: 0, xCS: 0, csPct: 0, twoPlusPct: 0, perMatch: [] };
+    }
+    let projGoals = 0;
+    let projConceded = 0;
+    let xCS = 0;
+    let probNoCSAll = 1.0;
+    const perMatch = gwFixturesList.map(fx => {
+      const homeId = fx.isHome ? teamId : fx.oppId;
+      const awayId = fx.isHome ? fx.oppId : teamId;
+      const pred = predictMatchOutcome(model, homeId, awayId);
+      const gf = fx.isHome ? pred.lambdaH : pred.lambdaA;
+      const ga = fx.isHome ? pred.lambdaA : pred.lambdaH;
+      const csProb = fx.isHome ? pred.csProbH : pred.csProbA;
+      const csPct = fx.isHome ? pred.csPctH : pred.csPctA;
+      const twoPlus = fx.isHome ? pred.twoPlusPctH : pred.twoPlusPctA;
+      projGoals += gf;
+      projConceded += ga;
+      xCS += csProb;
+      probNoCSAll *= (1 - csProb);
+      return { ...fx, projGoals: gf, projConceded: ga, csProb, csPct, twoPlusPct: twoPlus };
+    });
+
+    // For a DGW, csPct is the probability of keeping AT LEAST ONE clean sheet across the GW
+    const anyCsProb = 1 - probNoCSAll;
+    const combinedTwoPlus = clamp(1 - Math.exp(-projGoals) * (1 + projGoals), 0.04, 0.95);
+
+    return {
+      isBlank: false,
+      isDgw: gwFixturesList.length > 1,
+      projGoals: Number(projGoals.toFixed(2)),
+      projConceded: Number(projConceded.toFixed(2)),
+      xCS: Number(xCS.toFixed(2)),
+      csPct: Math.round(anyCsProb * 100),
+      twoPlusPct: Math.round(combinedTwoPlus * 100),
+      perMatch,
+    };
+  }
+
   return {
     playerImgUrl,
     getTeamMap,
@@ -505,5 +716,8 @@ const FplData = (() => {
     validateLineup,
     canSwapLineupPlayers,
     estimatePlayerGWPoints,
+    buildPoissonTeamModel,
+    predictMatchOutcome,
+    predictTeamGWList,
   };
 })();
