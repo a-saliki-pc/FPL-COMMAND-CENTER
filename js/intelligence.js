@@ -9,7 +9,9 @@ let comparePlayerIds = [];
 let activeRecCategory = 'overall';
 let fixtureSubTab = 'ticker';
 let fixtureHorizon = 6;
-let fixtureSortMode = 'easiest';
+let fixtureTickerMetric = 'combined'; // 'combined' | 'cs' | 'goals' | 'fdr'
+let fixtureSortMode = 'easiest';      // 'easiest' | 'most_goals' | 'most_cs' | 'hardest' | 'alpha'
+let selectedProjectionGW = null;
 let clubCompA = 1;
 let clubCompB = 2;
 let clubCompSpan = 5;
@@ -915,8 +917,24 @@ function renderRecommendationEngine() {
 }
 
 /* ==========================================================================
-   4.F & SECTION 5: PREMIER LEAGUE FIXTURE EXPLORER
+   4.F & SECTION 5: PREMIER LEAGUE FIXTURE EXPLORER (+ POISSON CS% & GOALS)
    ========================================================================== */
+function csTierClass(csPct) {
+  if (csPct >= 42) return 'proj-tier-elite';
+  if (csPct >= 32) return 'proj-tier-good';
+  if (csPct >= 22) return 'proj-tier-mid';
+  if (csPct >= 14) return 'proj-tier-low';
+  return 'proj-tier-vlow';
+}
+
+function goalsTierClass(goals) {
+  if (goals >= 2.05) return 'proj-tier-elite';
+  if (goals >= 1.60) return 'proj-tier-good';
+  if (goals >= 1.15) return 'proj-tier-mid';
+  if (goals >= 0.85) return 'proj-tier-low';
+  return 'proj-tier-vlow';
+}
+
 function setFixtureSubTab(tab) {
   fixtureSubTab = tab;
   document.querySelectorAll('[data-fix-tab]').forEach(b => {
@@ -928,12 +946,17 @@ function setFixtureSubTab(tab) {
 function renderFixtureExplorer() {
   const area = document.getElementById('fixtures-content-area');
   if (!area) return;
+  document.querySelectorAll('[data-fix-tab]').forEach(b => {
+    b.classList.toggle('active', b.getAttribute('data-fix-tab') === fixtureSubTab);
+  });
+
   if (!state?.bootstrap || !state.allFixtures?.length) {
-    area.innerHTML = '<section><div class="empty"><span class="emoji">📅</span>Click <strong>Sync FPL Data</strong> to load all 380 Premier League fixtures.</div></section>';
+    area.innerHTML = '<section><div class="empty"><span class="emoji">📅</span>Click <strong>Sync FPL Data</strong> to load all 380 Premier League fixtures &amp; Poisson projections.</div></section>';
     return;
   }
 
   if (fixtureSubTab === 'ticker') renderClubFixtureTicker(area);
+  else if (fixtureSubTab === 'projections') renderGwProjectionsLeaderboard(area);
   else if (fixtureSubTab === 'mysquad') renderMySquadFixtureTicker(area);
   else if (fixtureSubTab === 'clubcomp') renderTwoClubComparator(area);
   else if (fixtureSubTab === 'matchweek') renderMatchweekSchedule(area);
@@ -941,6 +964,7 @@ function renderFixtureExplorer() {
 
 function renderClubFixtureTicker(area) {
   const bp = state.bootstrap;
+  const poisson = FplData.buildPoissonTeamModel(bp, state.allFixtures);
   const startGW = PlannerEngine.getPlannerStartGW();
   const toGW = Math.min(38, startGW + fixtureHorizon - 1);
   const gws = [];
@@ -949,10 +973,10 @@ function renderClubFixtureTicker(area) {
   const clubRows = bp.teams.map(t => {
     const byGW = FplData.getTeamFixturesInRange(state.allFixtures, bp, t.id, startGW, toGW);
     let diffSum = 0;
-    let matchTotal = 0;
+    let totalProjGoals = 0;
+    let totalExpCS = 0;
     let dgwCount = 0;
     let bgwCount = 0;
-    let congestedCount = 0;
 
     // Detect <72h kickoff congestion across window
     const flatMatches = Object.values(byGW).flat().filter(m => m.kickoff).sort((a, b) => new Date(a.kickoff) - new Date(b.kickoff));
@@ -960,35 +984,58 @@ function renderClubFixtureTicker(area) {
     for (let i = 1; i < flatMatches.length; i++) {
       const gapHours = (new Date(flatMatches[i].kickoff) - new Date(flatMatches[i - 1].kickoff)) / 3600000;
       if (gapHours > 0 && gapHours < 72) {
-        congestedCount++;
         congestedGWs.add(flatMatches[i].gw);
       }
     }
 
+    const predByGW = {};
     gws.forEach(g => {
       const fl = byGW[g] || [];
+      const gwPred = FplData.predictTeamGWList(poisson, t.id, fl);
+      predByGW[g] = gwPred;
+      totalProjGoals += gwPred.projGoals;
+      totalExpCS += gwPred.xCS;
+
       if (fl.length === 0) {
         bgwCount++;
-        diffSum += 4.8; // Blank penalty in run score
+        diffSum += 4.8;
       } else {
         if (fl.length > 1) dgwCount++;
-        fl.forEach(fx => { diffSum += fx.difficulty; matchTotal++; });
+        fl.forEach(fx => { diffSum += fx.difficulty; });
       }
     });
 
     const avgFdr = Number((diffSum / Math.max(1, gws.length)).toFixed(2));
-    return { team: t, byGW, avgFdr, matchTotal, dgwCount, bgwCount, congestedCount, congestedGWs };
+    return {
+      team: t,
+      byGW,
+      predByGW,
+      avgFdr,
+      totalProjGoals: Number(totalProjGoals.toFixed(2)),
+      totalExpCS: Number(totalExpCS.toFixed(2)),
+      dgwCount,
+      bgwCount,
+      congestedGWs,
+    };
   });
 
-  if (fixtureSortMode === 'easiest') clubRows.sort((a, b) => a.avgFdr - b.avgFdr);
+  if (fixtureSortMode === 'most_goals') clubRows.sort((a, b) => b.totalProjGoals - a.totalProjGoals);
+  else if (fixtureSortMode === 'most_cs') clubRows.sort((a, b) => b.totalExpCS - a.totalExpCS);
   else if (fixtureSortMode === 'hardest') clubRows.sort((a, b) => b.avgFdr - a.avgFdr);
-  else clubRows.sort((a, b) => a.team.name.localeCompare(b.team.name));
+  else if (fixtureSortMode === 'alpha') clubRows.sort((a, b) => a.team.name.localeCompare(b.team.name));
+  else clubRows.sort((a, b) => a.avgFdr - b.avgFdr || b.totalProjGoals - a.totalProjGoals);
 
   area.innerHTML = `
     <section>
       <div class="section-title">
-        All 20 Clubs Fixture Difficulty Ticker (GW${startGW}–GW${toGW})
+        All 20 Clubs Ticker + CS% &amp; Goals Projections (GW${startGW}–GW${toGW})
         <span class="hint-inline">
+          <select onchange="fixtureTickerMetric=this.value;renderFixtureExplorer()" style="padding:4px 8px;font-size:0.78rem;border-color:var(--border-accent)">
+            <option value="combined" ${fixtureTickerMetric === 'combined' ? 'selected' : ''}>Display: Combined (FDR + CS% + Goals)</option>
+            <option value="cs" ${fixtureTickerMetric === 'cs' ? 'selected' : ''}>Display: 🛡️ Clean Sheet Odds (CS%)</option>
+            <option value="goals" ${fixtureTickerMetric === 'goals' ? 'selected' : ''}>Display: ⚽ Goals Scored (Proj. G)</option>
+            <option value="fdr" ${fixtureTickerMetric === 'fdr' ? 'selected' : ''}>Display: 🎯 Classic FDR Only</option>
+          </select>
           <select onchange="fixtureHorizon=Number(this.value);renderFixtureExplorer()" style="padding:4px 8px;font-size:0.78rem">
             <option value="5" ${fixtureHorizon === 5 ? 'selected' : ''}>Next 5 GWs</option>
             <option value="6" ${fixtureHorizon === 6 ? 'selected' : ''}>Next 6 GWs</option>
@@ -997,28 +1044,36 @@ function renderClubFixtureTicker(area) {
             <option value="38" ${fixtureHorizon === 38 ? 'selected' : ''}>Full Remainder</option>
           </select>
           <select onchange="fixtureSortMode=this.value;renderFixtureExplorer()" style="padding:4px 8px;font-size:0.78rem">
-            <option value="easiest" ${fixtureSortMode === 'easiest' ? 'selected' : ''}>Sort: Easiest Run First</option>
-            <option value="hardest" ${fixtureSortMode === 'hardest' ? 'selected' : ''}>Sort: Hardest Run First</option>
+            <option value="easiest" ${fixtureSortMode === 'easiest' ? 'selected' : ''}>Sort: Easiest FDR Run</option>
+            <option value="most_goals" ${fixtureSortMode === 'most_goals' ? 'selected' : ''}>Sort: ⚽ Most Projected Goals</option>
+            <option value="most_cs" ${fixtureSortMode === 'most_cs' ? 'selected' : ''}>Sort: 🛡️ Highest Expected CS</option>
+            <option value="hardest" ${fixtureSortMode === 'hardest' ? 'selected' : ''}>Sort: Hardest FDR Run</option>
             <option value="alpha" ${fixtureSortMode === 'alpha' ? 'selected' : ''}>Sort: A–Z</option>
           </select>
         </span>
       </div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:0.74rem;color:var(--muted);margin-bottom:12px">
-        <span>FDR Legend:</span>
-        <span class="fdr-cell" data-diff="1" style="min-width:auto;padding:2px 8px">1–2 Attractive</span>
-        <span class="fdr-cell" data-diff="3" style="min-width:auto;padding:2px 8px">3 Neutral</span>
-        <span class="fdr-cell" data-diff="4" style="min-width:auto;padding:2px 8px">4 Tough</span>
-        <span class="fdr-cell" data-diff="5" style="min-width:auto;padding:2px 8px">5 Very Tough</span>
-        <span class="badge gold">Gold Outline = Double GW</span>
-        <span class="badge red">⚡ = &lt;72h Turnaround</span>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:0.74rem;color:var(--muted);margin-bottom:12px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <span>Color Scale:</span>
+          <span class="fdr-cell proj-tier-elite" style="min-width:auto;padding:2px 8px">Elite (≥42% CS / ≥2.05G)</span>
+          <span class="fdr-cell proj-tier-good" style="min-width:auto;padding:2px 8px">Strong (32%+ CS / 1.6G+)</span>
+          <span class="fdr-cell proj-tier-mid" style="min-width:auto;padding:2px 8px">Neutral</span>
+          <span class="fdr-cell proj-tier-low" style="min-width:auto;padding:2px 8px">Tough</span>
+          <span class="badge gold">Gold Outline = DGW</span>
+          <span class="badge red">⚡ = &lt;72h Turnaround</span>
+        </div>
+        <span>*Poisson model calibrated on ${poisson.totalFinishedMatches} completed PL matches + official Opta xG</span>
       </div>
 
       <div class="table-wrap">
         <table class="data-table">
           <thead>
             <tr>
-              <th>Rank & Club</th>
-              <th class="num">Run FDR</th>
+              <th>Rank &amp; Club</th>
+              <th class="num" title="Average Official FPL Fixture Difficulty">FDR</th>
+              <th class="num" title="Total Projected Goals Scored across window" style="cursor:pointer" onclick="fixtureSortMode='most_goals';renderFixtureExplorer()">⚽ Proj. G</th>
+              <th class="num" title="Total Expected Clean Sheets across window" style="cursor:pointer" onclick="fixtureSortMode='most_cs';renderFixtureExplorer()">🛡️ Exp. CS</th>
               ${gws.map(g => `<th style="text-align:center">GW${g}</th>`).join('')}
             </tr>
           </thead>
@@ -1037,14 +1092,45 @@ function renderClubFixtureTicker(area) {
                 <td class="num">
                   <span class="badge ${row.avgFdr <= 2.75 ? 'mint' : row.avgFdr >= 3.4 ? 'red' : ''}">${row.avgFdr.toFixed(2)}</span>
                 </td>
+                <td class="num"><strong style="color:var(--cyan)">${row.totalProjGoals.toFixed(2)}</strong></td>
+                <td class="num"><strong style="color:var(--mint)">${row.totalExpCS.toFixed(2)}</strong></td>
                 ${gws.map(g => {
                   const fl = row.byGW[g] || [];
+                  const pred = row.predByGW[g];
                   const cong = row.congestedGWs.has(g) ? ' ⚡' : '';
                   if (!fl.length) return `<td style="text-align:center"><span class="fdr-cell blank">BLANK</span></td>`;
+
                   const isDgw = fl.length > 1;
                   const diff = Math.round(fl.reduce((s, x) => s + x.difficulty, 0) / fl.length);
-                  const txt = fl.map(x => `${x.isHome ? '' : '@'}${x.oppShort}${x.isHome ? ' (H)' : ''}`).join(' + ');
-                  return `<td style="text-align:center"><span class="fdr-cell ${isDgw ? 'dgw' : ''}" data-diff="${diff}">${escapeHtml(txt)}${cong}</span></td>`;
+                  const oppTxt = fl.map(x => `${x.isHome ? '' : '@'}${x.oppShort}${x.isHome ? ' (H)' : ''}`).join(' + ') + cong;
+                  const titleTip = `GW${g} ${oppTxt}: Proj. Goals ${pred.projGoals.toFixed(2)} (2+G: ${pred.twoPlusPct}%) · Clean Sheet ${pred.csPct}% (Proj. Conceded ${pred.projConceded.toFixed(2)})`;
+
+                  if (fixtureTickerMetric === 'fdr') {
+                    return `<td style="text-align:center"><span class="fdr-cell ${isDgw ? 'dgw' : ''}" data-diff="${diff}" title="${escapeHtml(titleTip)}">${escapeHtml(oppTxt)}</span></td>`;
+                  }
+                  if (fixtureTickerMetric === 'cs') {
+                    return `<td style="text-align:center">
+                      <span class="fdr-combo-cell ${csTierClass(pred.csPct)} ${isDgw ? 'fdr-cell dgw' : ''}" title="${escapeHtml(titleTip)}">
+                        <span>${escapeHtml(oppTxt)}</span>
+                        <span class="fdr-combo-sub">🛡️ ${pred.csPct}% CS</span>
+                      </span>
+                    </td>`;
+                  }
+                  if (fixtureTickerMetric === 'goals') {
+                    return `<td style="text-align:center">
+                      <span class="fdr-combo-cell ${goalsTierClass(pred.projGoals)} ${isDgw ? 'fdr-cell dgw' : ''}" title="${escapeHtml(titleTip)}">
+                        <span>${escapeHtml(oppTxt)}</span>
+                        <span class="fdr-combo-sub">⚽ ${pred.projGoals.toFixed(2)} G</span>
+                      </span>
+                    </td>`;
+                  }
+                  // Combined mode
+                  return `<td style="text-align:center">
+                    <span class="fdr-combo-cell fdr-cell ${isDgw ? 'dgw' : ''}" data-diff="${diff}" title="${escapeHtml(titleTip)}">
+                      <span>${escapeHtml(oppTxt)}</span>
+                      <span class="fdr-combo-sub">⚽${pred.projGoals.toFixed(1)} · 🛡️${pred.csPct}%</span>
+                    </span>
+                  </td>`;
                 }).join('')}
               </tr>
             `).join('')}
@@ -1055,11 +1141,178 @@ function renderClubFixtureTicker(area) {
   `;
 }
 
+/* ---------- Dedicated GW Clean Sheet % & Goals Scored Projections Hub ---------- */
+function renderGwProjectionsLeaderboard(area) {
+  const bp = state.bootstrap;
+  const poisson = FplData.buildPoissonTeamModel(bp, state.allFixtures);
+  const startGW = PlannerEngine.getPlannerStartGW();
+  if (!selectedProjectionGW || selectedProjectionGW < 1 || selectedProjectionGW > 38) {
+    selectedProjectionGW = startGW;
+  }
+  const gw = selectedProjectionGW;
+
+  const gwOpts = [];
+  for (let g = 1; g <= 38; g++) {
+    gwOpts.push(`<option value="${g}" ${g === gw ? 'selected' : ''}>Gameweek ${g}${g === state.currentGW ? ' (Current)' : g === startGW ? ' (Next)' : ''}</option>`);
+  }
+
+  // Find top fit DEF/GK and top fit MID/FWD per club for instant actionable FPL context
+  const topDefByClub = {};
+  const topAttByClub = {};
+  bp.elements.filter(e => e.status === 'a').forEach(e => {
+    const score = (parseFloat(e.form) || 0) * 2 + (e.total_points || 0) * 0.1;
+    if (e.element_type === 1 || e.element_type === 2) {
+      if (!topDefByClub[e.team] || score > topDefByClub[e.team].score) topDefByClub[e.team] = { el: e, score };
+    } else {
+      if (!topAttByClub[e.team] || score > topAttByClub[e.team].score) topAttByClub[e.team] = { el: e, score };
+    }
+  });
+
+  const clubProjections = bp.teams.map(t => {
+    const fl = FplData.getTeamFixturesInRange(state.allFixtures, bp, t.id, gw, gw)[gw] || [];
+    const pred = FplData.predictTeamGWList(poisson, t.id, fl);
+    const oppLabel = fl.length
+      ? fl.map(x => `${x.isHome ? 'vs' : '@'} ${x.oppShort}`).join(' + ')
+      : 'BLANK GW';
+    return {
+      team: t,
+      oppLabel,
+      pred,
+      topDef: topDefByClub[t.id]?.el || null,
+      topAtt: topAttByClub[t.id]?.el || null,
+    };
+  });
+
+  const byCS = [...clubProjections].sort((a, b) => b.pred.csPct - a.pred.csPct || a.pred.projConceded - b.pred.projConceded);
+  const byGoals = [...clubProjections].sort((a, b) => b.pred.projGoals - a.pred.projGoals || b.pred.twoPlusPct - a.pred.twoPlusPct);
+  const maxGoals = Math.max(...byGoals.map(c => c.pred.projGoals), 2.5);
+
+  area.innerHTML = `
+    <section>
+      <div class="section-title">
+        GW${gw} Clean Sheet Odds (CS%) &amp; Team Goals Scored Projections
+        <span class="hint-inline">
+          <button class="btn small" onclick="selectedProjectionGW=Math.max(1,${gw}-1);renderFixtureExplorer()">← Prev GW</button>
+          <select onchange="selectedProjectionGW=Number(this.value);renderFixtureExplorer()" style="padding:4px 8px;font-size:0.8rem">${gwOpts.join('')}</select>
+          <button class="btn small" onclick="selectedProjectionGW=Math.min(38,${gw}+1);renderFixtureExplorer()">Next GW →</button>
+        </span>
+      </div>
+
+      <div class="validation-box valid" style="color:var(--text-secondary);border-color:var(--border-accent);background:var(--cyan-soft);margin-bottom:18px">
+        <strong style="color:var(--cyan)">Poisson Match Model (Statistical Estimate):</strong> Calibrated on <strong>${poisson.totalFinishedMatches}</strong> completed Premier League matches (Home avg <strong>${poisson.muHome.toFixed(2)}G</strong>, Away avg <strong>${poisson.muAway.toFixed(2)}G</strong>, recent 5-GW form &amp; venue splits) blended with official FPL Opta team <code>xG</code>. Clean Sheet % = <code>P(Opp Goals = 0) = e<sup>−λ</sup></code>.
+      </div>
+
+      <div class="grid-2">
+        <!-- LEFT: CLEAN SHEET PROBABILITY LEADERBOARD -->
+        <div class="tb-player-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+            <span style="font-weight:800;font-size:0.95rem;color:var(--mint)">🛡️ GW${gw} Clean Sheet Probability (CS%)</span>
+            <span class="badge mint">Defensive Ranking</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Club &amp; Match</th>
+                  <th style="min-width:110px">CS Odds</th>
+                  <th class="num">xGA</th>
+                  <th>Top GK/DEF</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${byCS.map((c, idx) => `
+                  <tr>
+                    <td style="color:var(--muted);font-weight:700">${idx + 1}</td>
+                    <td>
+                      <div style="display:flex;align-items:center;gap:7px">
+                        <img src="${BADGE_BASE}/t${c.team.code}.svg" style="width:18px;height:18px" alt="" onerror="this.style.display='none'">
+                        <div>
+                          <div style="font-weight:700">${escapeHtml(c.team.short_name)} <span style="color:var(--muted);font-weight:500;font-size:0.75rem">${escapeHtml(c.oppLabel)}</span></div>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <div style="display:flex;align-items:center;gap:8px">
+                        <strong style="min-width:36px;color:${c.pred.csPct >= 38 ? 'var(--mint)' : c.pred.csPct <= 18 ? 'var(--red)' : 'var(--text)'}">${c.pred.csPct}%</strong>
+                        <div class="prob-bar-track">
+                          <div class="prob-bar-fill" style="width:${Math.min(100, c.pred.csPct * 1.45)}%;background:${c.pred.csPct >= 35 ? 'var(--mint)' : c.pred.csPct >= 22 ? 'var(--cyan)' : 'var(--red)'}"></div>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="num" style="color:var(--muted)">${c.pred.isBlank ? '—' : c.pred.projConceded.toFixed(2)}</td>
+                    <td>
+                      ${c.topDef
+                        ? `<a href="#" onclick="openPlayerProfileByFplId(${c.topDef.id});return false;" style="color:var(--cyan);text-decoration:none;font-weight:600;font-size:0.78rem">${escapeHtml(c.topDef.web_name)} (£${(c.topDef.now_cost / 10).toFixed(1)}m)</a>`
+                        : '—'}
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- RIGHT: GOALS SCORED PROJECTION LEADERBOARD -->
+        <div class="tb-player-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+            <span style="font-weight:800;font-size:0.95rem;color:var(--cyan)">⚽ GW${gw} Projected Goals Scored</span>
+            <span class="badge cyan">Attacking Ranking</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Club &amp; Match</th>
+                  <th style="min-width:110px">Proj. Goals</th>
+                  <th class="num" title="Probability of scoring 2 or more goals">2+G %</th>
+                  <th>Top MID/FWD</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${byGoals.map((c, idx) => `
+                  <tr>
+                    <td style="color:var(--muted);font-weight:700">${idx + 1}</td>
+                    <td>
+                      <div style="display:flex;align-items:center;gap:7px">
+                        <img src="${BADGE_BASE}/t${c.team.code}.svg" style="width:18px;height:18px" alt="" onerror="this.style.display='none'">
+                        <div>
+                          <div style="font-weight:700">${escapeHtml(c.team.short_name)} <span style="color:var(--muted);font-weight:500;font-size:0.75rem">${escapeHtml(c.oppLabel)}</span></div>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <div style="display:flex;align-items:center;gap:8px">
+                        <strong style="min-width:36px;color:${c.pred.projGoals >= 1.85 ? 'var(--cyan)' : c.pred.projGoals < 1.0 ? 'var(--red)' : 'var(--text)'}">${c.pred.projGoals.toFixed(2)}</strong>
+                        <div class="prob-bar-track">
+                          <div class="prob-bar-fill" style="width:${Math.min(100, (c.pred.projGoals / maxGoals) * 100)}%;background:${c.pred.projGoals >= 1.8 ? 'var(--cyan)' : c.pred.projGoals >= 1.2 ? '#38bdf8' : 'var(--red)'}"></div>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="num"><span class="badge ${c.pred.twoPlusPct >= 55 ? 'cyan' : ''}">${c.pred.twoPlusPct}%</span></td>
+                    <td>
+                      ${c.topAtt
+                        ? `<a href="#" onclick="openPlayerProfileByFplId(${c.topAtt.id});return false;" style="color:var(--mint);text-decoration:none;font-weight:600;font-size:0.78rem">${escapeHtml(c.topAtt.web_name)} (£${(c.topAtt.now_cost / 10).toFixed(1)}m)</a>`
+                        : '—'}
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  `;
+}
+
 function renderMySquadFixtureTicker(area) {
   if (!state.players.length) {
     area.innerHTML = '<section><div class="empty">Sync your squad first to view your 15-player fixture ticker.</div></section>';
     return;
   }
+  const poisson = FplData.buildPoissonTeamModel(state.bootstrap, state.allFixtures);
   const startGW = PlannerEngine.getPlannerStartGW();
   const toGW = Math.min(38, startGW + 5);
   const gws = [];
@@ -1067,36 +1320,60 @@ function renderMySquadFixtureTicker(area) {
 
   area.innerHTML = `
     <section>
-      <div class="section-title">My Permanent 15-Player Squad Fixture Ticker (GW${startGW}–GW${toGW})</div>
+      <div class="section-title">
+        My Permanent 15-Player Squad Schedule + CS% &amp; Goals (GW${startGW}–GW${toGW})
+        <span class="hint-inline"><span class="badge cyan">GK/DEF show CS% · MID/FWD show Club Proj. Goals</span></span>
+      </div>
       <div class="table-wrap">
         <table class="data-table">
           <thead>
             <tr>
               <th>Player</th>
               <th>Role</th>
+              <th class="num">6-GW Club Proj.</th>
               ${gws.map(g => `<th style="text-align:center">GW${g}</th>`).join('')}
             </tr>
           </thead>
           <tbody>
             ${[...state.players].sort((a, b) => POS_ORDER[a.pos] - POS_ORDER[b.pos]).map(p => {
               const byGW = FplData.getTeamFixturesInRange(state.allFixtures, state.bootstrap, p.teamId, startGW, toGW);
+              const isDefUnit = p.pos === 'GK' || p.pos === 'DEF';
+              let sumCS = 0;
+              let sumGoals = 0;
+              const gwCells = gws.map(g => {
+                const fl = byGW[g] || [];
+                const pred = FplData.predictTeamGWList(poisson, p.teamId, fl);
+                sumCS += pred.xCS;
+                sumGoals += pred.projGoals;
+                if (!fl.length) return `<td style="text-align:center"><span class="fdr-cell blank">BLANK</span></td>`;
+                const diff = Math.round(fl.reduce((s, x) => s + x.difficulty, 0) / fl.length);
+                const lbl = fl.map(x => `${x.isHome ? 'vs ' : '@ '}${x.oppShort}`).join(' + ');
+                const subMetric = isDefUnit ? `🛡️ ${pred.csPct}% CS` : `⚽ ${pred.projGoals.toFixed(2)}G`;
+                return `<td style="text-align:center">
+                  <span class="fdr-combo-cell fdr-cell ${fl.length > 1 ? 'dgw' : ''}" data-diff="${diff}"
+                        title="Club Proj. Goals: ${pred.projGoals.toFixed(2)} · Clean Sheet: ${pred.csPct}%">
+                    <span>${escapeHtml(lbl)}</span>
+                    <span class="fdr-combo-sub">${subMetric}</span>
+                  </span>
+                </td>`;
+              }).join('');
+
               return `
                 <tr>
                   <td>
-                    <div style="display:flex;align-items:center;gap:8px">
+                    <div style="display:flex;align-items:center;gap:8px;cursor:pointer" onclick="openPlayerProfileByFplId(${p.fplId})">
                       <img src="${p.badge}" style="width:18px;height:18px" alt="" onerror="this.style.display='none'">
                       <strong>${escapeHtml(p.name)}</strong>
                       <span class="pos-badge" data-pos="${p.pos}">${p.pos}</span>
                     </div>
                   </td>
                   <td>${p.bench ? '<span class="badge">Bench</span>' : '<span class="badge cyan">Starter</span>'}</td>
-                  ${gws.map(g => {
-                    const fl = byGW[g] || [];
-                    if (!fl.length) return `<td style="text-align:center"><span class="fdr-cell blank">BLANK</span></td>`;
-                    const diff = Math.round(fl.reduce((s, x) => s + x.difficulty, 0) / fl.length);
-                    const lbl = fl.map(x => `${x.isHome ? 'vs ' : '@ '}${x.oppShort}`).join(' + ');
-                    return `<td style="text-align:center"><span class="fdr-cell ${fl.length > 1 ? 'dgw' : ''}" data-diff="${diff}">${escapeHtml(lbl)}</span></td>`;
-                  }).join('')}
+                  <td class="num">
+                    ${isDefUnit
+                      ? `<span class="badge mint">🛡️ ${sumCS.toFixed(2)} xCS</span>`
+                      : `<span class="badge cyan">⚽ ${sumGoals.toFixed(2)} G</span>`}
+                  </td>
+                  ${gwCells}
                 </tr>
               `;
             }).join('')}
@@ -1109,6 +1386,7 @@ function renderMySquadFixtureTicker(area) {
 
 function renderTwoClubComparator(area) {
   const bp = state.bootstrap;
+  const poisson = FplData.buildPoissonTeamModel(bp, state.allFixtures);
   const teams = [...bp.teams].sort((a, b) => a.name.localeCompare(b.name));
   if (!teams.some(t => t.id === clubCompA)) clubCompA = teams[0]?.id || 1;
   if (!teams.some(t => t.id === clubCompB)) clubCompB = teams[1]?.id || 2;
@@ -1121,16 +1399,24 @@ function renderTwoClubComparator(area) {
   const tB = bp.teams.find(t => t.id === clubCompB);
 
   let sumA = 0, sumB = 0, rotationEasyGWs = 0;
+  let goalsA = 0, goalsB = 0, csA = 0, csB = 0, rotatedBestCsSum = 0;
   const rows = [];
   for (let g = startGW; g <= toGW; g++) {
     const fA = mapA[g] || [];
     const fB = mapB[g] || [];
+    const pA = FplData.predictTeamGWList(poisson, clubCompA, fA);
+    const pB = FplData.predictTeamGWList(poisson, clubCompB, fB);
     const dA = fA.length ? Math.round(fA.reduce((s, x) => s + x.difficulty, 0) / fA.length) : 5;
     const dB = fB.length ? Math.round(fB.reduce((s, x) => s + x.difficulty, 0) / fB.length) : 5;
     sumA += dA;
     sumB += dB;
-    if (Math.min(dA, dB) <= 2) rotationEasyGWs++;
-    rows.push({ gw: g, fA, fB, dA, dB, bestDiff: Math.min(dA, dB) });
+    goalsA += pA.projGoals;
+    goalsB += pB.projGoals;
+    csA += pA.xCS;
+    csB += pB.xCS;
+    rotatedBestCsSum += Math.max(pA.xCS, pB.xCS);
+    if (Math.min(dA, dB) <= 2 || Math.max(pA.csPct, pB.csPct) >= 35) rotationEasyGWs++;
+    rows.push({ gw: g, fA, fB, dA, dB, pA, pB });
   }
   const avgA = (sumA / rows.length).toFixed(2);
   const avgB = (sumB / rows.length).toFixed(2);
@@ -1138,7 +1424,7 @@ function renderTwoClubComparator(area) {
   area.innerHTML = `
     <section>
       <div class="section-title">
-        Two-Club Fixture Run & Rotation Synergy Comparator
+        Two-Club Fixture, CS% &amp; Goals Comparator (GW${startGW}–GW${toGW})
         <span class="hint-inline">
           <select onchange="clubCompSpan=Number(this.value);renderFixtureExplorer()" style="padding:4px 8px;font-size:0.78rem">
             <option value="3" ${clubCompSpan === 3 ? 'selected' : ''}>Next 3 GWs</option>
@@ -1164,28 +1450,63 @@ function renderTwoClubComparator(area) {
       </div>
 
       <div class="stats-grid" style="margin-bottom:16px">
-        <div class="stat-card cyan"><div class="label">${escapeHtml(tA?.name)} Avg FDR</div><div class="value">${avgA}</div><div class="sub">${Number(avgA) < Number(avgB) ? '✅ Easier Overall Run' : 'Tougher Run'}</div></div>
-        <div class="stat-card mint"><div class="label">${escapeHtml(tB?.name)} Avg FDR</div><div class="value">${avgB}</div><div class="sub">${Number(avgB) < Number(avgA) ? '✅ Easier Overall Run' : 'Tougher Run'}</div></div>
-        <div class="stat-card gold"><div class="label">Rotation Pair Synergy</div><div class="value">${rotationEasyGWs} / ${rows.length} GWs</div><div class="sub">GWs where at least one club has FDR ≤ 2</div></div>
+        <div class="stat-card cyan">
+          <div class="label">${escapeHtml(tA?.name)} Projections</div>
+          <div class="value">${goalsA.toFixed(2)} G</div>
+          <div class="sub">🛡️ ${csA.toFixed(2)} xCS · Avg FDR ${avgA}</div>
+        </div>
+        <div class="stat-card mint">
+          <div class="label">${escapeHtml(tB?.name)} Projections</div>
+          <div class="value">${goalsB.toFixed(2)} G</div>
+          <div class="sub">🛡️ ${csB.toFixed(2)} xCS · Avg FDR ${avgB}</div>
+        </div>
+        <div class="stat-card gold">
+          <div class="label">Rotating GK/DEF Pair xCS</div>
+          <div class="value">${rotatedBestCsSum.toFixed(2)} xCS</div>
+          <div class="sub">Starting higher CS% club each GW (${rotationEasyGWs}/${rows.length} strong GWs)</div>
+        </div>
       </div>
 
       <div class="table-wrap">
         <table class="data-table">
           <thead>
-            <tr><th>Gameweek</th><th>${escapeHtml(tA?.name)}</th><th>${escapeHtml(tB?.name)}</th><th>Edge / Best Rotation Pick</th></tr>
+            <tr>
+              <th>GW</th>
+              <th>${escapeHtml(tA?.name)} (Goals &amp; CS%)</th>
+              <th>${escapeHtml(tB?.name)} (Goals &amp; CS%)</th>
+              <th>Best Defensive Start</th>
+              <th>Best Attacking Start</th>
+            </tr>
           </thead>
           <tbody>
             ${rows.map(r => `
               <tr>
                 <td><strong>GW${r.gw}</strong></td>
-                <td>${r.fA.length ? `<span class="fdr-cell" data-diff="${r.dA}">${escapeHtml(r.fA.map(x => (x.isHome ? 'vs ' : '@ ') + x.oppShort).join(' + '))}</span>` : '<span class="fdr-cell blank">BLANK</span>'}</td>
-                <td>${r.fB.length ? `<span class="fdr-cell" data-diff="${r.dB}">${escapeHtml(r.fB.map(x => (x.isHome ? 'vs ' : '@ ') + x.oppShort).join(' + '))}</span>` : '<span class="fdr-cell blank">BLANK</span>'}</td>
                 <td>
-                  ${r.dA < r.dB
-                    ? `<span class="badge cyan">Play ${escapeHtml(tA?.short_name)} (FDR ${r.dA})</span>`
-                    : r.dB < r.dA
-                      ? `<span class="badge mint">Play ${escapeHtml(tB?.short_name)} (FDR ${r.dB})</span>`
-                      : `<span class="badge">Even (FDR ${r.dA})</span>`}
+                  ${r.fA.length
+                    ? `<span class="fdr-combo-cell fdr-cell" data-diff="${r.dA}">
+                         <span>${escapeHtml(r.fA.map(x => (x.isHome ? 'vs ' : '@ ') + x.oppShort).join(' + '))}</span>
+                         <span class="fdr-combo-sub">⚽ ${r.pA.projGoals.toFixed(2)}G · 🛡️ ${r.pA.csPct}%</span>
+                       </span>`
+                    : '<span class="fdr-cell blank">BLANK</span>'}
+                </td>
+                <td>
+                  ${r.fB.length
+                    ? `<span class="fdr-combo-cell fdr-cell" data-diff="${r.dB}">
+                         <span>${escapeHtml(r.fB.map(x => (x.isHome ? 'vs ' : '@ ') + x.oppShort).join(' + '))}</span>
+                         <span class="fdr-combo-sub">⚽ ${r.pB.projGoals.toFixed(2)}G · 🛡️ ${r.pB.csPct}%</span>
+                       </span>`
+                    : '<span class="fdr-cell blank">BLANK</span>'}
+                </td>
+                <td>
+                  ${r.pA.csPct >= r.pB.csPct
+                    ? `<span class="badge mint">🛡️ ${escapeHtml(tA?.short_name)} (${r.pA.csPct}% CS)</span>`
+                    : `<span class="badge mint">🛡️ ${escapeHtml(tB?.short_name)} (${r.pB.csPct}% CS)</span>`}
+                </td>
+                <td>
+                  ${r.pA.projGoals >= r.pB.projGoals
+                    ? `<span class="badge cyan">⚽ ${escapeHtml(tA?.short_name)} (${r.pA.projGoals.toFixed(2)}G)</span>`
+                    : `<span class="badge cyan">⚽ ${escapeHtml(tB?.short_name)} (${r.pB.projGoals.toFixed(2)}G)</span>`}
                 </td>
               </tr>
             `).join('')}
@@ -1199,6 +1520,7 @@ function renderTwoClubComparator(area) {
 function renderMatchweekSchedule(area) {
   const gw = selectedMatchweekGW || state.nextGW || state.currentGW || 1;
   selectedMatchweekGW = gw;
+  const poisson = FplData.buildPoissonTeamModel(state.bootstrap, state.allFixtures);
   const teamMap = FplData.getTeamMap(state.bootstrap);
   const myTeamIds = new Set((state.players || []).map(p => p.teamId));
   const matches = (state.allFixtures || [])
@@ -1213,7 +1535,7 @@ function renderMatchweekSchedule(area) {
   area.innerHTML = `
     <section>
       <div class="section-title">
-        Matchweek Schedule — GW${gw}
+        Matchweek Schedule &amp; Match Predictions — GW${gw}
         <span class="hint-inline">
           <button class="btn small" onclick="selectedMatchweekGW=Math.max(1,${gw}-1);renderFixtureExplorer()">← Prev</button>
           <select onchange="selectedMatchweekGW=Number(this.value);renderFixtureExplorer()" style="padding:4px 8px;font-size:0.8rem">${gwOpts.join('')}</select>
@@ -1224,20 +1546,30 @@ function renderMatchweekSchedule(area) {
         ${matches.map(f => {
           const h = teamMap[f.team_h] || { name: '?', short: '?', badge: '' };
           const a = teamMap[f.team_a] || { name: '?', short: '?', badge: '' };
+          const pred = FplData.predictMatchOutcome(poisson, f.team_h, f.team_a);
           const hasMine = myTeamIds.has(f.team_h) || myTeamIds.has(f.team_a);
           const ko = f.kickoff_time ? new Date(f.kickoff_time).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'TBC';
-          const score = (f.started || f.finished) && f.team_h_score !== null ? `${f.team_h_score} – ${f.team_a_score}` : 'vs';
+          const isDone = (f.started || f.finished) && f.team_h_score !== null;
+          const centerScore = isDone
+            ? `<div style="font-size:1rem;font-weight:900">${f.team_h_score} – ${f.team_a_score}</div><div style="font-size:0.65rem;color:var(--muted)">Proj: ${pred.lambdaH.toFixed(1)}–${pred.lambdaA.toFixed(1)}</div>`
+            : `<div style="font-size:0.86rem;font-weight:800;color:var(--cyan)">${pred.lambdaH.toFixed(2)} – ${pred.lambdaA.toFixed(2)}</div><div style="font-size:0.64rem;color:var(--muted)">Proj. Goals</div>`;
           return `
-            <div style="display:grid;grid-template-columns:140px 1fr auto 1fr 90px;gap:12px;align-items:center;padding:11px 14px;background:${hasMine ? 'var(--cyan-soft)' : 'var(--bg-subtle)'};border:1px solid ${hasMine ? 'var(--border-accent)' : 'var(--border)'};border-radius:9px;font-size:0.85rem">
-              <span style="font-size:0.75rem;color:var(--muted)">${escapeHtml(ko)}</span>
-              <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;font-weight:700">
-                <span>${escapeHtml(h.name)}</span>
-                <img src="${h.badge}" style="width:22px;height:22px" alt="" onerror="this.style.display='none'">
+            <div style="display:grid;grid-template-columns:130px 1fr auto 1fr 86px;gap:12px;align-items:center;padding:11px 14px;background:${hasMine ? 'var(--cyan-soft)' : 'var(--bg-subtle)'};border:1px solid ${hasMine ? 'var(--border-accent)' : 'var(--border)'};border-radius:9px;font-size:0.85rem">
+              <span style="font-size:0.74rem;color:var(--muted)">${escapeHtml(ko)}</span>
+              <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px">
+                <div style="text-align:right">
+                  <div style="font-weight:700">${escapeHtml(h.name)}</div>
+                  <div style="font-size:0.7rem;color:var(--mint)">🛡️ ${pred.csPctH}% CS · 2+G: ${pred.twoPlusPctH}%</div>
+                </div>
+                <img src="${h.badge}" style="width:24px;height:24px" alt="" onerror="this.style.display='none'">
               </div>
-              <div style="padding:4px 12px;background:var(--bg-card);border-radius:6px;font-weight:800;min-width:58px;text-align:center">${score}</div>
-              <div style="display:flex;align-items:center;gap:8px;font-weight:700">
-                <img src="${a.badge}" style="width:22px;height:22px" alt="" onerror="this.style.display='none'">
-                <span>${escapeHtml(a.name)}</span>
+              <div style="padding:5px 12px;background:var(--bg-card);border:1px solid var(--border);border-radius:7px;min-width:94px;text-align:center">${centerScore}</div>
+              <div style="display:flex;align-items:center;gap:8px">
+                <img src="${a.badge}" style="width:24px;height:24px" alt="" onerror="this.style.display='none'">
+                <div>
+                  <div style="font-weight:700">${escapeHtml(a.name)}</div>
+                  <div style="font-size:0.7rem;color:var(--mint)">🛡️ ${pred.csPctA}% CS · 2+G: ${pred.twoPlusPctA}%</div>
+                </div>
               </div>
               <div style="display:flex;gap:4px;justify-content:flex-end">
                 <span class="fdr-cell" data-diff="${f.team_h_difficulty}" style="min-width:26px;padding:3px 6px">${f.team_h_difficulty}</span>
